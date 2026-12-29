@@ -1,0 +1,14 @@
+Santa Fe Coast — solus9403
+비공식 시뮬레이터입니다. 현대자동차에서 제작하거나 인증한 제품이 아닙니다.
+Code and project source: https://github.com/solus9403/santafe-coast (MIT)
+Vehicle body: Shadowline by solus9403 via Meshy https://www.meshy.ai/
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Modified for Unity with custom wheels, opening door, glazing, lamps and paint materials.
+Interior and wheels: solus9403, MIT. The separate Meshy cabin is not included.
+Environment textures: Poly Haven, CC0
+https://polyhaven.com/a/asphalt_02
+https://polyhaven.com/a/brown_leather
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/kloppenheim_06_puresky
+All trademarks and vehicle design rights belong to their respective owners.
+Unity runtime and dependencies are subject to their own terms.

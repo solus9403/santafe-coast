@@ -1,0 +1,4 @@
+<linker>
+  <assembly fullname="UnityEngine.ContentLoadModule" preserve="all" />
+  <assembly fullname="UnityEngine.InputLegacyModule" preserve="all" />
+</linker>
