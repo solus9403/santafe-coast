@@ -6,8 +6,8 @@ start.onclick=async()=>{
  function progress(v){bar.value=v;msg.textContent='해안도로 준비 중 · '+Math.floor(v*100)+'%'}
  progress(0);
  try{
- if(!window.WebAssembly||!document.createElement('canvas').getContext('webgl2'))throw Error('WebGL 2가 지원되는 브라우저에서 열어 주세요.');
- const config={fullscreenElementID:'stage',companyName:'Coast',productName:'Santa Fe Coast',productVersion:'10',devicePixelRatio:Math.min(1.5,devicePixelRatio),streamingAssetsUrl:'StreamingAssets'};
+ if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('WebGL 2가 지원되는 브라우저에서 열어 주세요.');
+ const config={fullscreenElementID:'stage',companyName:'Coast',productName:'Santa Fe Coast',productVersion:'10.1',devicePixelRatio:Math.min(devicePixelRatio,1280/Math.max(1,canvas.clientWidth)),arguments:[],streamingAssetsUrl:'StreamingAssets'};
  const urls=[];
  await Promise.all(Object.entries(build.files).map(async ([key,item])=>{
  const parts=await Promise.all(item.parts.map(async name=>{
@@ -20,7 +20,40 @@ start.onclick=async()=>{
  }));
  await new Promise((ok,fail)=>{let s=document.createElement('script');s.onload=ok;s.onerror=fail;s.src=config.loader;document.body.append(s)});
  delete config.loader;
- window.coast=await createUnityInstance(canvas,config,v=>progress(.62+.38*v));
+ const stages={lighting:'조명',vehicle:'차량',materials:'소재',terrain:'해안 지형',road:'도로',render:'첫 화면'};
+ const ready=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('화면 준비가 지연됩니다. 다른 3D 탭을 닫고 다시 시도하세요.')),120000);
+  window.addEventListener('coast-stage',({detail})=>{
+   console.info('Coast',detail);
+   if(detail==='ready'){clearTimeout(timer);resolve()}
+   if(stages[detail]){bar.value=.86+.02*Object.keys(stages).indexOf(detail);msg.textContent=stages[detail]+' 준비 중…'}
+   if(location.search.includes('test=drive'))document.querySelector('header small').textContent=detail;
+  });
+  canvas.addEventListener('webglcontextlost',()=>reject(Error('그래픽 연결이 끊겼습니다. 다시 시작하세요.')),{once:true});
+ });
+ const result=await Promise.all([createUnityInstance(canvas,config,v=>progress(.62+.23*v)),ready]);
+ window.coast=result[0];
+ // Only change the drawing buffer. Keep the CSS size and Unity input mapping intact.
+ let budget=1280,previous=0,elapsed=0,frames=0;
+ function adapt(now){
+  const dt=now-previous;previous=now;
+  if(document.hidden||dt<=0){elapsed=frames=0}
+  else {
+   elapsed+=dt;frames++;
+   if(frames<4||elapsed<1200){requestAnimationFrame(adapt);return}
+   const fps=1000*frames/elapsed;
+   if(fps<24)budget=Math.max(640,budget- (fps<12?320:160));
+   else if(fps>48)budget=Math.min(1280,budget+160);
+   const ratio=Math.min(devicePixelRatio,budget/Math.max(1,canvas.clientWidth));
+   if(result[0].Module.devicePixelRatio!==ratio){
+    result[0].Module.devicePixelRatio=ratio;
+    window.dispatchEvent(new Event('resize'));
+   }
+   elapsed=frames=0;
+  }
+  requestAnimationFrame(adapt);
+ }
+ requestAnimationFrame(t=>{previous=t;requestAnimationFrame(adapt)});
  document.querySelector('#splash').hidden=true;canvas.focus();urls.forEach(url=>URL.revokeObjectURL(url));
  }catch(e){console.error(e);bar.hidden=true;msg.textContent=String(e.message||e).slice(0,150);start.hidden=false;start.disabled=false;start.textContent='다시 시도';start.onclick=()=>location.reload()}
 };
