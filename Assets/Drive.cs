@@ -187,6 +187,10 @@ public class Drive:MonoBehaviour{
  foreach(string key in new[]{"shadow","rubber"}){
  var m=mats[key]=new Material(Resources.Load<Shader>("Shadowline"));
  m.SetTexture("_Sky",Resources.Load<Texture2D>("sky"));m.SetFloat("_Wheel",key=="rubber"?1:0);m.mainTexture=Resources.Load<Texture2D>("ShadowColor");m.SetTexture("_MR",Resources.Load<Texture2D>("ShadowMR"));m.SetTexture("_Normal",Resources.Load<Texture2D>("ShadowN"));}
+ var dash=mats["cockpit"]=new Material(Resources.Load<Shader>("Cockpit"));
+ dash.mainTexture=Resources.Load<Texture2D>("CockpitColor");
+ dash.SetTexture("_MR",Resources.Load<Texture2D>("CockpitMR"));
+ dash.SetTexture("_Normal",Resources.Load<Texture2D>("CockpitN"));
  CoastStage("vehicle");yield return null;
  var data=Resources.Load<TextAsset>("Car").bytes;
  using(var r=new BinaryReader(new MemoryStream(data))){
@@ -207,7 +211,7 @@ public class Drive:MonoBehaviour{
  // Keep the moving trim behind the tapered steel skin even at the sill.
  if(id=="door"&&parts[1]!="shadow")
  for(int j=0;j<vs.Length;j++)vs[j].x+=.052f;
- if(id=="cabin")for(int j=0;j<vs.Length;j++){
+ if(id=="cabin"&&parts[1]!="cockpit")for(int j=0;j<vs.Length;j++){
  if(vs[j].z>.64f)vs[j].z=.64f+(vs[j].z-.64f)*.57f;
  // Keep the fixed dash, pillars and sill inside the skin on both sides.
  if(vs[j].z>-2.28f && vs[j].y<1.3f){
@@ -237,15 +241,6 @@ public class Drive:MonoBehaviour{
  }
  cam.nearClipPlane=.035f;
  var lining=Shape(Vector3.zero,V(1.24f,.029f,2.29f),"leather");lining.transform.SetParent(car,false);lining.transform.localPosition=V(0,1.667f,-.963f);
- var rim=groups["steer"];
- foreach(var part in rim.GetComponentsInChildren<MeshRenderer>()){
- if(part.sharedMaterial==M("leather"))part.sharedMaterial=M("moss");}
- var trim=new GameObject("Inner satin rim").AddComponent<LineRenderer>();trim.transform.SetParent(rim,false);trim.useWorldSpace=false;trim.loop=true;trim.positionCount=128;trim.widthMultiplier=.004f;trim.sharedMaterial=M("silver");
- for(int j=0;j<128;j++){
- float a=j*Mathf.PI/64,x=Mathf.Cos(a),z=Mathf.Sin(a);
- x=Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),.77f);z=Mathf.Sign(z)*Mathf.Pow(Mathf.Abs(z),.77f);
- trim.SetPosition(j,V(.165f*x,.14f*z,-.022f+.037f*z));}
- 
  CoastStage("terrain");yield return null;Random.InitState(8);Coast();
  var water=new Material(Resources.Load<Shader>("Swell"));
  water.SetTexture("_Ripple",Resources.Load<Texture2D>("pavementN"));
@@ -263,7 +258,7 @@ public class Drive:MonoBehaviour{
  if(i%4==0){Piece(p+u*114.08f+Vector3.up*.819f,V(.07f,.227f,.075f),"b7b9b4",a);Piece(p+u*114.08f+Vector3.up*.912f,V(.083f,.067f,.085f),"e39e36",a);}
  if(web&&i%10==9)BatchRoad(pieces);
  }
- Nav();
+
  foreach(var tr in car.GetComponentsInChildren<Transform>(true))tr.gameObject.layer=8;
  if(web){
  // Only the outer shell and moving door need to cast detailed vehicle shadows.
@@ -299,19 +294,6 @@ public class Drive:MonoBehaviour{
  Debug.Log("Mesh counts vehicle="+vehicle+" environment="+env);StartCoroutine(Test());}
  }
  bool auto;
- void Nav(){
- var tex=new Texture2D(768,400,TextureFormat.RGB24,false);
- Color32[] pixels=new Color32[768*400];
- void block(int x,int y,int w,int h,Color32 c){for(int i=Mathf.Max(0,x);i<Mathf.Min(768,x+w);i++)for(int j=Mathf.Max(0,y);j<Mathf.Min(400,y+h);j++)pixels[j*768+i]=c;}
- block(0,0,768,400,C("101520"));block(15,62,390,320,C("203637"));
- for(int y=62;y<382;y++){int x=(int)(218+55*Mathf.Sin(y*.023f));block(x+28,y,404-x-28,1,C("204562"));block(x-6,y,12,1,C("69baff"));block(x-2,y,4,1,C("cee5ff"));}
- for(int i=0;i<19;i++)block(203+i,145+i*2,38-i*2,2,Color.white);
- for(int j=0;j<3;j++){block(420,64+108*j,334,99,C("242d40"));block(437,86+j*108,54,54,C(new[]{"52baa9","8596fe","ca87ba"}[j]));block(515,120+j*108,152,6,Color.white);block(515,99+j*108,98,5,Color.gray);}
- for(int j=0;j<12;j++)block(34+j*61,18,24,24,j%3==0?C("5feadb"):Color.white);
- tex.SetPixels32(pixels);tex.Apply();
- var g=GameObject.CreatePrimitive(PrimitiveType.Quad);g.transform.SetParent(car,false);g.transform.localPosition=V(0,1.139f,.482f);g.transform.localScale=V(.381f,.212f,1);
- var m=M("nav","ffffff");m.mainTexture=tex;m.EnableKeyword("_EMISSION");m.SetTexture("_EmissionMap",tex);m.SetColor("_EmissionColor",Color.white*.7f);g.GetComponent<Renderer>().sharedMaterial=m;
- }
  bool demoStop;
  Transform hinge;
  bool moving;
@@ -436,8 +418,7 @@ public class Drive:MonoBehaviour{
  bool braking=demoStop||Input.GetKey(KeyCode.Space)||(v>0&&(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)));
  M("marker").SetColor("_EmissionColor",C("940611")*.9f);
  M("lens").SetColor("_EmissionColor",C("670008")*.47f);
- M("brake").SetColor("_EmissionColor",C("ef0611")*(braking?1f:.49f));
- M("led").SetColor("_EmissionColor",braking?C("ff5151"):C("db101a")*.76f);
+ M("shadow").SetFloat("_Brake",braking?1:0);
  M("stop").SetColor("_EmissionColor",braking?C("ff2424"):Color.black);
  if(!web&&Input.GetKeyDown(KeyCode.Escape))Application.Quit();
  if(Input.GetKeyDown(KeyCode.E)){EnterExit();if(moving)return;}
@@ -481,7 +462,7 @@ public class Drive:MonoBehaviour{
  M("464851").SetMatrix("_Vehicle",car.worldToLocalMatrix);
  var lightRay=car.InverseTransformDirection(RenderSettings.sun.transform.forward);
  M("464851").SetVector("_ShadowOffset",lightRay/Mathf.Max(.1f,-lightRay.y));
- groups["steer"].localRotation=Quaternion.Euler(0,0,-turn*105);
+ groups["steer"].localRotation=Quaternion.AngleAxis(-turn*105,V(0,-.42f,1).normalized);
 
  foreach(Transform t in car)if(t.gameObject.activeSelf==(mode==2)&&t.name=="badge")t.gameObject.SetActive(mode!=2);
  if(mode==0){

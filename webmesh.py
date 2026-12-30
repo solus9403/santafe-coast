@@ -48,7 +48,7 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
         before += t
         if t > 96:
             out = np.empty_like(ix)
-            ratio = .09 if key.startswith(b'wheel') else .2
+            ratio = .09 if key.startswith(b'wheel') else .54 if b"cockpit" in key else .48 if b"shadow" in key else .2
             count = mo.simplify(out,ix,v[:,:3].copy(),target_index_count=3*max(48,int(t*ratio)),target_error=.004,
                                 options=mo.SIMPLIFY_LOCK_BORDER if key in (b'door_shadow\n',b'shell_shadow\n') else 0)
             if count:
