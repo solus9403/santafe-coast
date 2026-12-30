@@ -207,7 +207,15 @@ public class Drive:MonoBehaviour{
  // Keep the moving trim behind the tapered steel skin even at the sill.
  if(id=="door"&&parts[1]!="shadow")
  for(int j=0;j<vs.Length;j++)vs[j].x+=.052f;
- if(id=="cabin")for(int j=0;j<vs.Length;j++)if(vs[j].z>.64f)vs[j].z=.64f+(vs[j].z-.64f)*.57f;
+ if(id=="cabin")for(int j=0;j<vs.Length;j++){
+ if(vs[j].z>.64f)vs[j].z=.64f+(vs[j].z-.64f)*.57f;
+ // Keep the fixed dash, pillars and sill inside the skin on both sides.
+ if(vs[j].z>-2.28f && vs[j].y<1.3f){
+ float limit=Mathf.Lerp(.835f,.802f,Mathf.InverseLerp(1.06f,1.25f,vs[j].y));
+ float x=Mathf.Abs(vs[j].x);
+ if(x>.77f)vs[j].x=Mathf.Sign(vs[j].x)*(.77f+(limit-.77f)*(x-.77f)/(.158f));
+ }
+ }
  var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.vertices=vs;mesh.triangles=ts;mesh.normals=ns;mesh.colors32=visibility;mesh.uv=uv;mesh.RecalculateTangents();g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=M(parts[1]);}}
  CoastStage("materials");yield return null;CombineVehicle();
  hinge=new GameObject("Driver hinge").transform;hinge.SetParent(car,false);hinge.localPosition=V(-.882f,0,.874f);
@@ -279,6 +287,7 @@ public class Drive:MonoBehaviour{
  walker=V(-4.5f,0,0);look=-65;pitch=7;
  }
  if(web&&Application.absoluteURL.Contains("test=paint")){
+ if(Application.absoluteURL.Contains("test=paint-open"))hinge.localRotation=Quaternion.Euler(0,48,0);
  walker=V(-3.65f,0,.25f);look=90;pitch=13;paint=1;freeLook=false;
  }
  if(web&&Application.absoluteURL.Contains("test=drive"))StartCoroutine(RoadCheck());

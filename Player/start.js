@@ -7,7 +7,7 @@ start.onclick=async()=>{
  progress(0);
  try{
  if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('WebGL 2가 지원되는 브라우저에서 열어 주세요.');
- const config={fullscreenElementID:'stage',companyName:'Coast',productName:'Santa Fe Coast',productVersion:'10.1',devicePixelRatio:Math.min(devicePixelRatio,1120/Math.max(1,canvas.clientWidth)),arguments:[],streamingAssetsUrl:'StreamingAssets'};
+ const config={fullscreenElementID:'stage',companyName:'Coast',productName:'Santa Fe Coast',productVersion:'10.1',matchWebGLToCanvasSize:false,devicePixelRatio:1,arguments:[],streamingAssetsUrl:'StreamingAssets'};
  const urls=[];
  await Promise.all(Object.entries(build.files).map(async ([key,item])=>{
  const parts=await Promise.all(item.parts.map(async name=>{
@@ -41,40 +41,29 @@ start.onclick=async()=>{
  });
  const result=await Promise.all([createUnityInstance(canvas,config,v=>progress(.62+.23*v)),ready]);
  window.coast=result[0];
- // Only change the drawing buffer. Keep the CSS size and Unity input mapping intact.
- let budget=1120,previous=0,elapsed=0,frames=0,fastWindows=0;
- let slowFrames=0,settleUntil=0,raiseAfter=0;
- const testing=new URLSearchParams(location.search).get('test')==='drive';
- const caption=document.querySelector('header small');
- document.addEventListener('visibilitychange',()=>{
-  previous=elapsed=frames=fastWindows=slowFrames=0;
- });
- function adapt(now){
-  const previousTime=previous,dt=now-previous;previous=now;
-  if(document.hidden||!previousTime||dt<=0||now<settleUntil){elapsed=frames=slowFrames=0}
-  else {
-   elapsed+=dt;frames++;if(dt>30)slowFrames++;
-   if(frames<4||elapsed<800){requestAnimationFrame(adapt);return}
-   const fps=1000*frames/elapsed;
-   if(!testing)caption.textContent=Math.round(fps)+' FPS · '+canvas.width+' × '+canvas.height;
-   // Ignore one-off stalls but respond to sustained misses of a 45 Hz budget.
-   fastWindows=fps>=56&&slowFrames<=1?fastWindows+1:0;
-   if(fps<44||slowFrames>frames*.18){
-    budget=Math.max(640,budget-(fps<24?320:160));
-    raiseAfter=now+9000;
-   }
-   else if(fastWindows>=5&&now>=raiseAfter){budget=Math.min(1280,budget+160);fastWindows=0}
-   const ratio=Math.min(devicePixelRatio,budget/Math.max(1,canvas.clientWidth));
-   if(result[0].Module.devicePixelRatio!==ratio){
-    result[0].Module.devicePixelRatio=ratio;
-    window.dispatchEvent(new Event('resize'));
-    settleUntil=now+350;
-   }
-   elapsed=frames=slowFrames=0;
+ const quality=document.querySelector('#quality');
+ function resizePlayer(){
+  const width=Number(quality.value);
+  if(canvas.width!==width||canvas.height!==width*9/16){
+   canvas.width=width;canvas.height=width*9/16;
+   window.dispatchEvent(new Event('resize'));
   }
-  requestAnimationFrame(adapt);
  }
- requestAnimationFrame(t=>{previous=t;requestAnimationFrame(adapt)});
+ quality.addEventListener('change',resizePlayer);
+ resizePlayer();
+ const caption=document.querySelector('header small');
+ if(new URLSearchParams(location.search).get('test')!=='drive'){
+  let previous=performance.now(),frames=0;
+  function measure(now){
+   frames++;
+   if(now-previous>=1000){
+    caption.textContent=Math.round(1000*frames/(now-previous))+' FPS · '+canvas.width+' × '+canvas.height;
+    previous=now;frames=0;
+   }
+   requestAnimationFrame(measure);
+  }
+  requestAnimationFrame(measure);
+ }
  document.querySelector('#splash').hidden=true;canvas.focus();readyLook();urls.forEach(url=>URL.revokeObjectURL(url));
  }catch(e){stopLook();console.error(e);bar.hidden=true;msg.textContent=String(e.message||e).slice(0,150);start.hidden=false;start.disabled=false;start.textContent='다시 시도';start.onclick=()=>location.reload()}
 };
