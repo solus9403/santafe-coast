@@ -148,11 +148,14 @@ public class Drive:MonoBehaviour{
  }
  bool ready,freeLook=true;
  float chaseYaw,chasePitch;
- bool PointerActive(){
- var pos=Input.mousePosition;
- return freeLook&&Application.isFocused&&pos.x>=0&&pos.x<Screen.width&&pos.y>=0&&pos.y<Screen.height;
+ float sensitivity=1;
+ void SetCapture(bool capture){
+ freeLook=capture;
+ Cursor.lockState=capture?CursorLockMode.Locked:CursorLockMode.None;
+ Cursor.visible=!capture;
  }
  #if UNITY_WEBGL && !UNITY_EDITOR
+ [System.Runtime.InteropServices.DllImport("__Internal")]static extern float CoastLook(int axis);
  [System.Runtime.InteropServices.DllImport("__Internal")]static extern void CoastStage(string p);
  #else
  static void CoastStage(string p){}
@@ -161,7 +164,9 @@ public class Drive:MonoBehaviour{
  IEnumerator Start(){
  Application.runInBackground=false;Application.targetFrameRate=60;
  #if UNITY_WEBGL && !UNITY_EDITOR
- WebGLInput.captureAllKeyboardInput=true;
+ WebGLInput.captureAllKeyboardInput=false;
+ #else
+ sensitivity=PlayerPrefs.GetFloat("lookSensitivity",1);SetCapture(true);
  #endif
  CoastStage("lighting");yield return null;
  cam=new GameObject("Lens").AddComponent<Camera>();cam.nearClipPlane=.075f;cam.farClipPlane=1200;
@@ -396,6 +401,14 @@ public class Drive:MonoBehaviour{
  }
  void Update(){
  if(!ready)return;
+ #if UNITY_WEBGL && !UNITY_EDITOR
+ float mx=CoastLook(0),my=CoastLook(1);
+ #else
+ if(Input.GetKeyDown(KeyCode.Tab))SetCapture(Cursor.lockState!=CursorLockMode.Locked);
+ freeLook=Cursor.lockState==CursorLockMode.Locked;
+ float mx=freeLook?Input.GetAxisRaw("Mouse X")*3.4f*sensitivity:0;
+ float my=freeLook?Input.GetAxisRaw("Mouse Y")*3.4f*sensitivity:0;
+ #endif
  if(moving)return;
  float dt=Time.deltaTime;
  if(probe!=null&&(probe.transform.position-car.position).sqrMagnitude>225 && probe.IsFinishedRendering(capture)){
@@ -406,16 +419,13 @@ public class Drive:MonoBehaviour{
  M("brake").SetColor("_EmissionColor",C("ef0611")*(braking?1f:.49f));
  M("led").SetColor("_EmissionColor",braking?C("ff5151"):C("db101a")*.76f);
  M("stop").SetColor("_EmissionColor",braking?C("ff2424"):Color.black);
- if(Input.GetKeyDown(KeyCode.Escape))Application.Quit();
+ if(!web&&Input.GetKeyDown(KeyCode.Escape))Application.Quit();
  if(Input.GetKeyDown(KeyCode.E)){EnterExit();if(moving)return;}
  if(mode!=3&&Input.GetKeyDown(KeyCode.C))mode=(mode+1)%3;
  if(Input.GetKeyDown(KeyCode.R)){car.position=Vector3.zero;car.rotation=Quaternion.identity;v=yaw=turn=0;System.Array.Clear(spin,0,4);mode=3;walker=V(-3.25f,0,3.42f);look=141;pitch=9;}
- if(Input.GetKeyDown(KeyCode.Tab))freeLook=!freeLook;
- float mx=Input.GetAxis("Mouse X")*3.4f,my=Input.GetAxis("Mouse Y")*3.4f;
- if(!PointerActive()||Mathf.Abs(mx)>65||Mathf.Abs(my)>65)mx=my=0;
  if(mode==3||mode==2){
- if(mode==3){look+=mx;pitch=Mathf.Clamp(pitch-my,-72,80);}
- else{head=Mathf.Clamp(head+mx,-112,112);nod=Mathf.Clamp(nod-my,-37,52);}
+ if(mode==3){look=(look+mx)%360;pitch=Mathf.Clamp(pitch-my,-72,80);}
+ else{head=Mathf.DeltaAngle(0,head+mx);nod=Mathf.Clamp(nod-my,-37,52);}
  if(Input.GetKeyDown(KeyCode.F)){head=0;nod=10;}
  }
  for(int i=0;i<9;i++)if(Input.GetKeyDown((KeyCode)(49+i)))paint=i;
@@ -453,10 +463,10 @@ public class Drive:MonoBehaviour{
 
  foreach(Transform t in car)if(t.gameObject.activeSelf==(mode==2)&&t.name=="badge")t.gameObject.SetActive(mode!=2);
  if(mode==0){
- angle+=mx;height=Mathf.Clamp(height-my,-4,82);
+ angle=(angle+mx)%360;height=Mathf.Clamp(height-my,-4,82);
  zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.38f,3.1f,11);}
  if(mode==1){
- chaseYaw=Mathf.Clamp(chaseYaw+mx,-110,110);
+ chaseYaw=Mathf.DeltaAngle(0,chaseYaw+mx);
  chasePitch=Mathf.Clamp(chasePitch-my,-10,55);
  if(Input.GetKeyDown(KeyCode.F))chaseYaw=chasePitch=0;
  }
@@ -470,6 +480,11 @@ public class Drive:MonoBehaviour{
  void OnGUI(){if(!ready)return;
  if(moving){if(shade>0)GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(0,0,0,shade),0,0);return;}
  GUI.matrix=Matrix4x4.Scale(V(Screen.width/1280f,Screen.height/720f,1));
+ if(!web&&!freeLook){
+ GUI.Box(new Rect(448,16,384,72),"Sensitivity   "+sensitivity.ToString("F2")+"x   /   Tab to resume");
+ float next=GUI.HorizontalSlider(new Rect(466,56,346,24),sensitivity,.25f,3f);
+ if(next!=sensitivity){sensitivity=next;PlayerPrefs.SetFloat("lookSensitivity",next);}
+ }
  var st=new GUIStyle(GUI.skin.label){fontSize=19,fontStyle=FontStyle.Bold};
  GUI.Box(new Rect(18,17,340,71),"");GUI.Label(new Rect(34,24,320,30),"MX5   /   10   /   "+new[]{"ORBIT","CHASE","DRIVER","WALK"}[mode],st);
  GUI.Label(new Rect(34,55,320,26),((paint+1)%10)+"   "+names[paint]);
@@ -477,7 +492,7 @@ public class Drive:MonoBehaviour{
  if(mode!=3)for(int i=0;i<3;i++)if(GUI.Button(new Rect(940+i*106,23,102,34),new[]{"Orbit","Chase","Driver"}[i]))mode=i;
  GUI.Box(new Rect(18,659,1244,44),"");
  if(mode==3){
- GUI.Label(new Rect(34,668,1180,28),"W A S D    Walk       SHIFT    Run       Mouse    Look / Tab    Hold view       E    Enter at driver door       1–9 / 0    Paint       R    Reset       ESC    Quit",st);
+ GUI.Label(new Rect(34,668,1180,28),"W A S D    Walk       SHIFT    Run       Mouse    Look / Tab    Cursor       E    Enter at driver door       1–9 / 0    Paint       R    Reset       F    Center",st);
  if(Near()&&GUI.Button(new Rect(528,558,224,44),"E    /    Enter Santa Fe"))EnterExit();
  }else{
  GUI.Label(new Rect(32,668,1060,27),"W / S   Drive & reverse      A / D   Steer      SPACE   Brake      C   Camera      Drag   Look      Scroll   Zoom      F   Center      E   Exit when stopped      R   Reset");

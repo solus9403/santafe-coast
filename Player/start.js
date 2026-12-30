@@ -1,7 +1,7 @@
 const canvas=document.querySelector('canvas'),bar=document.querySelector('progress'),start=document.querySelector('#start'),msg=document.querySelector('#msg');
 document.querySelector('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('#stage').requestFullscreen();
 start.onclick=async()=>{
- start.disabled=true;start.hidden=true;bar.hidden=false;
+ startLook();start.disabled=true;start.hidden=true;bar.hidden=false;
  let received=0;
  function progress(v){bar.value=v;msg.textContent='해안도로 준비 중 · '+Math.floor(v*100)+'%'}
  progress(0);
@@ -75,6 +75,6 @@ start.onclick=async()=>{
   requestAnimationFrame(adapt);
  }
  requestAnimationFrame(t=>{previous=t;requestAnimationFrame(adapt)});
- document.querySelector('#splash').hidden=true;canvas.focus();urls.forEach(url=>URL.revokeObjectURL(url));
- }catch(e){console.error(e);bar.hidden=true;msg.textContent=String(e.message||e).slice(0,150);start.hidden=false;start.disabled=false;start.textContent='다시 시도';start.onclick=()=>location.reload()}
+ document.querySelector('#splash').hidden=true;canvas.focus();readyLook();urls.forEach(url=>URL.revokeObjectURL(url));
+ }catch(e){stopLook();console.error(e);bar.hidden=true;msg.textContent=String(e.message||e).slice(0,150);start.hidden=false;start.disabled=false;start.textContent='다시 시도';start.onclick=()=>location.reload()}
 };
