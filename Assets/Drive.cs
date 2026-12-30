@@ -146,7 +146,12 @@ public class Drive:MonoBehaviour{
  }
  pieces.Clear();
  }
- bool ready;
+ bool ready,freeLook=true;
+ float chaseYaw,chasePitch;
+ bool PointerActive(){
+ var pos=Input.mousePosition;
+ return freeLook&&Application.isFocused&&pos.x>=0&&pos.x<Screen.width&&pos.y>=0&&pos.y<Screen.height;
+ }
  #if UNITY_WEBGL && !UNITY_EDITOR
  [System.Runtime.InteropServices.DllImport("__Internal")]static extern void CoastStage(string p);
  #else
@@ -194,6 +199,9 @@ public class Drive:MonoBehaviour{
  var ns=new Vector3[vs.Length];var uv=new Vector2[vs.Length];
  for(int i=0;i<vs.Length;i++){vs[i]=V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())-groups[id].localPosition;ns[i]=V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());}
  for(int i=0;i<ts.Length;i++)ts[i]=r.ReadInt32();
+ // Keep the moving trim behind the tapered steel skin even at the sill.
+ if(id=="door"&&parts[1]!="shadow")
+ for(int j=0;j<vs.Length;j++)vs[j].x+=.052f;
  if(id=="cabin")for(int j=0;j<vs.Length;j++)if(vs[j].z>.64f)vs[j].z=.64f+(vs[j].z-.64f)*.57f;
  var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.vertices=vs;mesh.triangles=ts;mesh.normals=ns;mesh.uv=uv;mesh.RecalculateTangents();g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=M(parts[1]);}}
  CoastStage("materials");yield return null;CombineVehicle();
@@ -254,6 +262,9 @@ public class Drive:MonoBehaviour{
  probe.timeSlicingMode=UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
  capture=probe.RenderProbe();}
  ready=true;cam.enabled=true;CoastStage("render");yield return null;yield return null;CoastStage("ready");
+ if(web&&Application.absoluteURL.Contains("test=paint")){
+ walker=V(-3.65f,0,.25f);look=90;pitch=13;paint=1;freeLook=false;
+ }
  if(web&&Application.absoluteURL.Contains("test=drive"))StartCoroutine(RoadCheck());
  if(System.Environment.GetEnvironmentVariable("COAST_TEST")=="1"){
  long env=0,vehicle=0;foreach(var obj in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)){
@@ -399,11 +410,12 @@ public class Drive:MonoBehaviour{
  if(Input.GetKeyDown(KeyCode.E)){EnterExit();if(moving)return;}
  if(mode!=3&&Input.GetKeyDown(KeyCode.C))mode=(mode+1)%3;
  if(Input.GetKeyDown(KeyCode.R)){car.position=Vector3.zero;car.rotation=Quaternion.identity;v=yaw=turn=0;System.Array.Clear(spin,0,4);mode=3;walker=V(-3.25f,0,3.42f);look=141;pitch=9;}
+ if(Input.GetKeyDown(KeyCode.Tab))freeLook=!freeLook;
  float mx=Input.GetAxis("Mouse X")*3.4f,my=Input.GetAxis("Mouse Y")*3.4f;
+ if(!PointerActive()||Mathf.Abs(mx)>65||Mathf.Abs(my)>65)mx=my=0;
  if(mode==3||mode==2){
- if(Input.GetMouseButton(0)||Input.GetMouseButton(1)){
  if(mode==3){look+=mx;pitch=Mathf.Clamp(pitch-my,-72,80);}
- else{head=Mathf.Clamp(head+mx,-112,112);nod=Mathf.Clamp(nod-my,-37,52);}}
+ else{head=Mathf.Clamp(head+mx,-112,112);nod=Mathf.Clamp(nod-my,-37,52);}
  if(Input.GetKeyDown(KeyCode.F)){head=0;nod=10;}
  }
  for(int i=0;i<9;i++)if(Input.GetKeyDown((KeyCode)(49+i)))paint=i;
@@ -441,14 +453,19 @@ public class Drive:MonoBehaviour{
 
  foreach(Transform t in car)if(t.gameObject.activeSelf==(mode==2)&&t.name=="badge")t.gameObject.SetActive(mode!=2);
  if(mode==0){
- if(Input.GetMouseButton(0)||Input.GetMouseButton(1)){angle+=mx;height=Mathf.Clamp(height-my,-4,82);}
+ angle+=mx;height=Mathf.Clamp(height-my,-4,82);
  zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.38f,3.1f,11);}
+ if(mode==1){
+ chaseYaw=Mathf.Clamp(chaseYaw+mx,-110,110);
+ chasePitch=Mathf.Clamp(chasePitch-my,-10,55);
+ if(Input.GetKeyDown(KeyCode.F))chaseYaw=chasePitch=0;
+ }
  cam.fieldOfView=mode==2?75:mode==1?53:mode==3?68:42;
  if(mode==3){
  cam.transform.position=walker+Vector3.up*(1.61f+.016f*Mathf.Sin(steps));
  cam.transform.rotation=Quaternion.Euler(pitch,look,0);}
  else if(mode==2){cam.transform.position=car.TransformPoint(V(-.41f,1.415f,-.292f));cam.transform.rotation=car.rotation*Quaternion.Euler(nod,head+4,0);}
- else{cam.transform.position=car.TransformPoint(mode==1?V(0,3.28f,-7.6f):Vector3.up*.9f+Quaternion.Euler(-height,angle,0)*Vector3.forward*zoom);cam.transform.LookAt(car.TransformPoint(mode==1?V(0,.83f,3):V(0,.89f,0)));}
+ else{cam.transform.position=car.TransformPoint(mode==1?V(0,.89f,0)+Quaternion.Euler(chasePitch,chaseYaw,0)*V(0,2.39f,-7.6f):Vector3.up*.9f+Quaternion.Euler(-height,angle,0)*Vector3.forward*zoom);cam.transform.LookAt(car.TransformPoint(mode==1?V(0,.83f,3):V(0,.89f,0)));}
  }
  void OnGUI(){if(!ready)return;
  if(moving){if(shade>0)GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(0,0,0,shade),0,0);return;}
@@ -460,7 +477,7 @@ public class Drive:MonoBehaviour{
  if(mode!=3)for(int i=0;i<3;i++)if(GUI.Button(new Rect(940+i*106,23,102,34),new[]{"Orbit","Chase","Driver"}[i]))mode=i;
  GUI.Box(new Rect(18,659,1244,44),"");
  if(mode==3){
- GUI.Label(new Rect(34,668,1180,28),"W A S D    Walk       SHIFT    Run       Drag    Look around       E    Enter at driver door       1–9 / 0    Paint       R    Reset       ESC    Quit",st);
+ GUI.Label(new Rect(34,668,1180,28),"W A S D    Walk       SHIFT    Run       Mouse    Look / Tab    Hold view       E    Enter at driver door       1–9 / 0    Paint       R    Reset       ESC    Quit",st);
  if(Near()&&GUI.Button(new Rect(528,558,224,44),"E    /    Enter Santa Fe"))EnterExit();
  }else{
  GUI.Label(new Rect(32,668,1060,27),"W / S   Drive & reverse      A / D   Steer      SPACE   Brake      C   Camera      Drag   Look      Scroll   Zoom      F   Center      E   Exit when stopped      R   Reset");

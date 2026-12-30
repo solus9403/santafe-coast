@@ -32,6 +32,13 @@ float tail=step(.64,y)*step(y,1.32)*step(z,-2.15);
 float roof=step(1.644,y)*step(y,1.797);
 float glassZone=smoothstep(1.25,1.31,y)*(1-smoothstep(1.59,1.68,y))*(1-smoothstep(.13,.255,b))*(1-_Wheel);
 float mask=panel*saturate(side+hood+tail+roof+step(.998,x))*_Apply;
+// Use the shared vehicle-space belt and sill, not baked lighting, for the door skin.
+float flank=smoothstep(.865,.89,x)*(1-smoothstep(.925,.95,x));
+flank*=smoothstep(.50,.55,y)*(1-smoothstep(1.12,1.17,y));
+flank*=smoothstep(-1.48,-1.39,z)*(1-smoothstep(.93,1.03,z));
+float handle=smoothstep(1.00,1.04,y)*(1-smoothstep(1.12,1.15,y));
+flank*=1-handle*saturate(1-smoothstep(.12,.2,min(abs(z+.09),abs(z+1.28))));
+mask=max(mask,flank*(1-_Wheel)*_Apply*smoothstep(.048,.12,b)*(1-smoothstep(.53,.72,b)));
 float3 tint=_Tint.rgb*clamp((b+.03)/.345,.48,1.27);
 o.Albedo=lerp(a,tint,mask);
 o.Metallic=lerp(mr.b*.82,.31-.18*_Matte,mask);
