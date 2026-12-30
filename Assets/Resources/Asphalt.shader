@@ -40,7 +40,7 @@ void surf(Input i,inout SurfaceOutputStandard o){
  float penumbra=max(max(body,belt),roof);
  float under=(1-smoothstep(.52,1.24,p.x))*(1-smoothstep(1.73,2.72,p.y));
  float contact=1-smoothstep(.02,.37,length((p-float2(.799,1.426))*float2(1.3,1)));
- float shade=(1-.32*under)*(1-.65*contact)*(1-.34*penumbra);
+ float shade=(1-.32*under)*(1-.65*contact)*(1-.09*penumbra);
  o.Albedo=(base*.68+fine*.32)*float3(.65,.67,.69)*(.85+.27*macro-.056*track)*shade;
  o.Occlusion=(1-.5*under)*lerp(.8,1,saturate(fine.g*2));
  float3 n=UnpackNormal(tex2D(_BumpMap,uv)),f=UnpackNormal(tex2D(_BumpMap,uv*3+.27));

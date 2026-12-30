@@ -20,6 +20,9 @@ Shader "Coast/Terrain" {
  half4 frag(V i):SV_Target{
   half3 grain=UnpackNormal(tex2D(_BumpMap,i.uv));
   half3 c=tex2D(_MainTex,i.uv).rgb*i.light*(1+grain.x*_BumpScale*.35);
+  half3 strata=tex2D(_MainTex,i.uv.yx*.173+.43).rgb;
+  half3 detail=tex2D(_MainTex,i.uv*4.7).rgb;
+  c*=lerp(half3(.76,.84,.71),half3(1.28,1.14,.92),smoothstep(.19,.68,strata.r))*(.82+.41*detail.g);
   return half4(CoastGrade(lerp(c,half3(.76,.83,.87),i.mist.w)+i.mist.rgb),1);
  }
  ENDCG

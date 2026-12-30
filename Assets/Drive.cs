@@ -36,14 +36,14 @@ public class Drive:MonoBehaviour{
  M("tire").color=C("0e1013");M("trim").color=C("1a1b1e");M("silver").SetFloat("_Metallic",.72f);
  M("899565","afbd93").mainTexture=Resources.Load<Texture2D>("grass");M("899565").mainTextureScale=new Vector2(44,44);
  for(int layer=0;layer<1;layer++){
- int N=720,W=layer==0?1:16;
+ int N=2160,W=layer==0?1:16;
  var vs=new Vector3[(W+1)*(N+1)];var uv=new Vector2[vs.Length];var tris=new List<int>();
  for(int i=0;i<=N;i++){
  float t=i*2*Mathf.PI/N;float x=Mathf.Cos(t),z=Mathf.Sin(t);
  for(int j=0;j<=W;j++){
  float r=j/(float)W;float radius=layer==0?101.5f+13*r:265+layer*91+r*124;
  float h=layer==0?.025f:-8+Mathf.Sin(r*Mathf.PI)*(2+layer*5+29*Mathf.PerlinNoise(x*4+layer*8,z*4+r)+8*Mathf.PerlinNoise(x*28+r,z*28)+6*Mathf.Sin(17*t));
- int n=i*(W+1)+j;vs[n]=V(106-x*radius,h,z*radius);uv[n]=new Vector2(r*3,i*158f/N);
+ int n=i*(W+1)+j;vs[n]=Polar(t,radius,h);uv[n]=new Vector2(r*3,i*520f/N);
  if(i<N&&j<W)tris.AddRange(new[]{n,n+1,n+W+1,n+1,n+W+2,n+W+1});}}
  var g=new GameObject("Shoreline");var mesh=new Mesh();mesh.vertices=vs;mesh.uv=uv;mesh.triangles=tris.ToArray();mesh.RecalculateNormals();mesh.RecalculateTangents();g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=layer==0?road:M(layer==1?"354d52":"546774");
  }
@@ -57,7 +57,11 @@ public class Drive:MonoBehaviour{
  var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.vertices=vv;mesh.uv=uv;mesh.triangles=tt;mesh.RecalculateNormals();mesh.RecalculateTangents();
  var g=new GameObject(name);g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=mat;if(name=="Water"){g.layer=11;g.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;}if(name=="Shore stone")g.SetActive(false);return mesh;
  }
- Vector3 Polar(float a,float r,float y)=>V(106-r*Mathf.Cos(a),y,r*Mathf.Sin(a));
+ static float Offset(float a)=>204+24*(1-Mathf.Cos(3*a))+12*(1-Mathf.Cos(5*a));
+ Vector3 Polar(float a,float r,float y){
+ r+=Offset(a)*Mathf.Clamp01(r/90);
+ return V(310-r*Mathf.Cos(a),y,r*Mathf.Sin(a));
+ }
  const float tau=6.28318531f;
  float Fbm(float x,float y){
  float res=0,w=.55f;for(int i=0;i<6;i++){res+=w*Mathf.PerlinNoise(123+x,31+y);float tmp=x;x=1.71f*x+1.29f*y;y=-1.29f*tmp+1.71f*y;w*=.495f;}return res;}
@@ -85,13 +89,13 @@ public class Drive:MonoBehaviour{
  int seed=n;
  rocks[n]=Surface("Shore stone",14,24,(i,j)=>{float a=tau*i/24,t=Mathf.PI*(j/14f-.5f),x=Mathf.Cos(a)*Mathf.Cos(t),z=Mathf.Sin(a)*Mathf.Cos(t),y=Mathf.Sin(t);
  float sc=.67f+Fbm(x*1.8f+seed*3,y+z*1.23f)*.7f;return V(x*1.25f+.14f*y,y*.83f,z)*sc;},stone,.54f,false);}
- for(int i=0;i<(web?156:920);i++){
+ for(int i=0;i<(web?490:920);i++){
  float a=Random.value*tau,r=Random.Range(115.2f,125.4f);if(i%4==0)r=Random.Range(92f,100.1f);
  var g=new GameObject("Granite");g.transform.position=Polar(a,r,r>114?-1.37f:Hill(a,r)-.23f);g.transform.rotation=Random.rotation;g.transform.localScale=Vector3.one*Random.Range(.42f,r>114?1.91f:1.08f);g.AddComponent<MeshFilter>().sharedMesh=rocks[i%6];g.AddComponent<MeshRenderer>().sharedMaterial=stone;}
  var trees=new Mesh[5];
  for(int i=0;i<trees.Length;i++)trees[i]=MakeTree(i);
- for(int i=0;i<(web?120:570);i++){
- float a=Random.value*tau,r=Random.Range(48f,96.5f);float h=Hill(a,r);if(a<.23f||a>tau-.23f)r-=10;var g=new GameObject("Coastal pine");h=Hill(a,r);g.transform.position=Polar(a,r,h-.32f);g.transform.rotation=Quaternion.Euler(Random.Range(-5,6),Random.value*360,Random.Range(-6,6));g.transform.localScale=Vector3.one*Random.Range(.48f,1.21f);
+ for(int i=0;i<(web?460:570);i++){
+ float a=Random.value*tau,r=Random.Range(75f,98.5f);float h=Hill(a,r);if(a<.23f||a>tau-.23f)r-=10;var g=new GameObject("Coastal pine");h=Hill(a,r);g.transform.position=Polar(a,r,h-.32f);g.transform.rotation=Quaternion.Euler(Random.Range(-5,6),Random.value*360,Random.Range(-6,6));g.transform.localScale=Vector3.one*Random.Range(.48f,1.21f);
  g.AddComponent<MeshFilter>().sharedMesh=trees[i%5];g.AddComponent<MeshRenderer>().sharedMaterial=foliage;}
  }
  Material foliage;
@@ -174,8 +178,8 @@ public class Drive:MonoBehaviour{
  RenderSettings.fog=true;RenderSettings.fogColor=C("c3d5df");RenderSettings.fogDensity=.00425f;
  QualitySettings.shadowDistance=52;QualitySettings.shadowCascades=4;QualitySettings.shadowResolution=ShadowResolution.High;
  QualitySettings.anisotropicFiltering=web?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;QualitySettings.antiAliasing=Application.platform==RuntimePlatform.WebGLPlayer?2:4;
- if(web){QualitySettings.pixelLightCount=1;sun.shadows=LightShadows.None;QualitySettings.shadows=ShadowQuality.Disable;QualitySettings.shadowDistance=34;QualitySettings.shadowCascades=0;QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.antiAliasing=0;cam.allowHDR=false;cam.allowMSAA=false;cam.enabled=false;}
- sun.shadowNormalBias=.21f;sun.shadowBias=.075f;sun.shadowStrength=.69f;
+ if(web){QualitySettings.pixelLightCount=1;sun.shadows=LightShadows.Soft;QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=23;QualitySettings.shadowCascades=0;QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.antiAliasing=0;cam.allowHDR=false;cam.allowMSAA=false;cam.enabled=false;}
+ sun.shadowNormalBias=.21f;sun.shadowBias=.075f;sun.shadowStrength=.62f;
  foreach(string k in new[]{"ShadowColor","ShadowN","CockpitColor","CockpitN","hideN","pavement","pavementN"}){var tex=Resources.Load<Texture2D>(k);tex.anisoLevel=web?(k.EndsWith("Color")?4:2):8;if(k.EndsWith("Color"))tex.mipMapBias=-.32f;tex.filterMode=FilterMode.Trilinear;}
  car=new GameObject("MX5 FL").transform;
  var keys="paint trim dark silver light red glass tire leather moss cyan screen".Split(' ');var colors="777f70 242629 101115 bfc4c8 efffff ff2535 253343 18191b 353237 c2c2ac 53eee0 151b29".Split(' ');
@@ -268,15 +272,20 @@ public class Drive:MonoBehaviour{
  var water=new Material(Resources.Load<Shader>("Swell"));
  water.SetTexture("_Ripple",Resources.Load<Texture2D>("pavementN"));
  gameObject.AddComponent<CoastMirror>().Initialize(cam,water,web);
- int seaGrid=web?72:400;float stride=840f/seaGrid;Surface("Water",seaGrid,seaGrid,(i,j)=>V(106-420+j*stride,-1.02f,420-i*stride),water,.08f);
+ int seaGrid=web?128:400;float stride=1800f/seaGrid;Surface("Water",seaGrid,seaGrid,(i,j)=>V(310-900+j*stride,-1.02f,900-i*stride),water,.08f);
  var pieces=new List<GameObject>();
  void Piece(Vector3 p,Vector3 scale,string color,float angle){
  var part=Shape(p,scale,color,angle);if(web)pieces.Add(part);
  }
- CoastStage("road");yield return null;for(int i=0;i<240;i++){
- float a=i*1.5f;var q=Quaternion.Euler(0,a,0);Vector3 p=V(106,0,0),u=q*Vector3.left;
+ CoastStage("road");yield return null;for(int i=0;i<780;i++){
+ float arc=2*Mathf.PI/780,t=i*arc,a=t*Mathf.Rad2Deg;
+ Vector3 p=V(310,0,0),u=Quaternion.Euler(0,a,0)*Vector3.left;
+ p+=u*Offset(t);
  
- foreach(float j in new[]{103,108,113})if(j!=108||i%3!=0)Piece(p+u*j+Vector3.up*.029f,V(.13f,.007f,2.99f),j==108?"ffbf30":"f5f2dd",a);
+ foreach(float j in new[]{103,108,113})if(j!=108||i%3!=0){
+ var start=Polar(t-arc*.5f,j,.029f);var end=Polar(t+arc*.5f,j,.029f);
+ Piece((start+end)*.5f,V(.13f,.007f,(end-start).magnitude+.015f),j==108?"ffbf30":"f5f2dd",Quaternion.LookRotation(end-start).eulerAngles.y);
+ }
  Piece(p+u*114.1f+Vector3.up*.34f,V(.12f,.76f,.105f),"808586",a);
  if(i%4==0){Piece(p+u*114.08f+Vector3.up*.819f,V(.07f,.227f,.075f),"b7b9b4",a);Piece(p+u*114.08f+Vector3.up*.912f,V(.083f,.067f,.085f),"e39e36",a);}
  if(web&&i%10==9)BatchRoad(pieces);
@@ -324,7 +333,7 @@ public class Drive:MonoBehaviour{
  bool moving;
  float shade;
  bool Near(){var q=car.InverseTransformPoint(walker);return q.x< -1&&q.x> -2.45f&&q.z> -1.08f&&q.z<1.04f;}
- bool Safe(Vector3 p){float r=(p-V(106,0,0)).magnitude;return r>101.85f&&r<113.72f;}
+ bool Safe(Vector3 p){var dir=p-V(310,0,0);float r=dir.magnitude-Offset(Mathf.Atan2(dir.z,-dir.x));return r>101.85f&&r<113.72f;}
  void EnterExit(){
  if(moving||Mathf.Abs(v)>.1f||(mode==3&&!Near()))return;
  StartCoroutine(Transfer(mode==3));
@@ -495,7 +504,7 @@ public class Drive:MonoBehaviour{
  if(demoStop||Input.GetKey(KeyCode.Space))v=Mathf.MoveTowards(v,0,12*dt);
  else v=Mathf.Clamp(v+(throttle*(v*throttle<0?9:4.6f)-.004f*v*Mathf.Abs(v))*dt,-8,33);
  if(throttle==0)v=Mathf.MoveTowards(v,0,.7f*dt);
- if(auto)steer=.118f;turn=Mathf.MoveTowards(turn,steer,dt*(steer==0?4.4f:3.7f));
+ if(auto)steer=-.024f;turn=Mathf.MoveTowards(turn,steer,dt*(steer==0?4.4f:3.7f));
  float wheel=turn*34/(1+.027f*v*v);
  float tangent=Mathf.Tan(wheel*Mathf.Deg2Rad),curve=tangent/2.852f;
  Vector3 before=car.position;
@@ -503,8 +512,8 @@ public class Drive:MonoBehaviour{
  float dy=v*curve*dt*Mathf.Rad2Deg;
  rear+=Quaternion.Euler(0,yaw+dy*.5f,0)*Vector3.forward*v*dt;
  yaw+=dy; car.rotation=Quaternion.Euler(0,yaw,0);car.position=rear+car.forward*1.426f;
- Vector3 center=V(106,0,0),dir=car.position-center;
- if(dir.magnitude<103.65f||dir.magnitude>111.84f){car.position=center+dir.normalized*Mathf.Clamp(dir.magnitude,103.65f,111.84f);v*=Mathf.Exp(-dt*4);}
+ Vector3 center=V(310,0,0),dir=car.position-center;float offset=Offset(Mathf.Atan2(dir.z,-dir.x));
+ if(dir.magnitude<(103.65f+offset)||dir.magnitude>(111.84f+offset)){car.position=center+dir.normalized*Mathf.Clamp(dir.magnitude,(103.65f+offset),(111.84f+offset));v*=Mathf.Exp(-dt*4);}
  float travel=Vector3.Dot(car.position-before,Quaternion.Euler(0,yaw-dy*.5f,0)*Vector3.forward);
  foreach(var p in groups)if(p.Key.StartsWith("wheel")){
  if(web&&p.Value.gameObject.activeSelf==(mode==2))p.Value.gameObject.SetActive(mode!=2);

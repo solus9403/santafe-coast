@@ -1,4 +1,4 @@
-"""Bake a bounded-error WebGL mesh, keeping original UVs, normals and group pivots."""
+"""Bake a bounded-error WebGL mesh, keeping original UVs and group pivots."""
 import struct, sys
 import numpy as np
 import meshoptimizer as mo
@@ -39,6 +39,35 @@ def bake_occlusion(parts):
     return np.rint(ao*255).astype('u1')
 
 parts = []
+def polish(v,ix):
+    # Joint normal filtering across UV splits and the hinged door boundary.
+    xyz,ids=np.unique(np.round(v[:,:3]*10000),axis=0,return_inverse=True)
+    ids=ids.ravel()
+    x,y,z=(xyz/10000).T
+    panel=((abs(x)>.805)&(y>.49)&(y<1.21)&(abs(z)<2.13))|((y>1.16)&(z>1.22)&(abs(x)<.83))
+    f=ids[ix].reshape(-1,3)
+    a,b=f.ravel(),np.roll(f,1,axis=1).ravel()
+    a,b=np.r_[a,b],np.r_[b,a]
+    def unit(n):
+        return n/np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-8)
+    raw=v[:,3:6].copy()
+    n=unit(np.stack([np.bincount(ids,c) for c in raw.T],axis=1))
+    weights=np.clip(((n[a]*n[b]).sum(1)-.89)*12,0,1)
+    for _ in range(5):
+        avg=np.stack([np.bincount(a,c[b]*weights,minlength=len(n)) for c in n.T],axis=1)
+        n=unit(n*3+avg)
+    # Fair broad fender highlights over a wider support, retaining arch lips.
+    dz=np.abs(np.abs(z)-1.426)
+    arch=np.maximum(dz, y-.38)+.29*np.minimum(dz,np.maximum(0,y-.38))
+    region=panel & (dz<.77) & (arch>.435) & (y<1.17) & (np.abs(n[:,0])>.72)
+    w=np.clip(((n[a]*n[b]).sum(1)-.76)*6,0,1)*region[b]
+    for _ in range(14):
+        avg=np.stack([np.bincount(a,c[b]*w,minlength=len(n)) for c in n.T],axis=1)
+        n[region]=unit(n*3+avg)[region]
+    amount=np.where(panel[ids],.92,.36)*np.clip(((raw*n[ids]).sum(1)-.90)*14,0,1)
+    amount[region[ids] & (np.abs(raw[:,0])>.73)]=.97
+    v[:,3:6]=unit(raw+(n[ids]-raw)*amount[:,None])
+
 before = after = 0
 with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
     while key := src.readline():
@@ -48,8 +77,9 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
         before += t
         if t > 96:
             out = np.empty_like(ix)
-            ratio = .09 if key.startswith(b'wheel') else .54 if b"cockpit" in key else .48 if b"shadow" in key else .2
-            count = mo.simplify(out,ix,v[:,:3].copy(),target_index_count=3*max(48,int(t*ratio)),target_error=.004,
+            body=key in (b"door_shadow\n",b"shell_shadow\n")
+            ratio = .63 if body else .09 if key.startswith(b'wheel') else .54 if b"cockpit" in key else .48 if b"shadow" in key else .2
+            count = mo.simplify(out,ix,v[:,:3].copy(),target_index_count=3*max(48,int(t*ratio)),target_error=.001 if body else .004,
                                 options=mo.SIMPLIFY_LOCK_BORDER if key in (b'door_shadow\n',b'shell_shadow\n') else 0)
             if count:
                 used, remap = np.unique(out[:count],return_inverse=True)
@@ -57,6 +87,12 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
         assert ix.size % 3 == 0 and ix.max() < len(v)
         parts.append((key,v,ix))
         after += ix.size//3
+    panels=[(v,ix) for key,v,ix in parts if key in (b"door_shadow\n",b"shell_shadow\n")]
+    combined=np.concatenate([v for v,_ in panels])
+    offsets=np.cumsum([0]+[len(v) for v,_ in panels])
+    polish(combined,np.concatenate([ix+offset for (_,ix),offset in zip(panels,offsets)]))
+    for (v,_),start in zip(panels,offsets):
+        v[:,3:6]=combined[start:start+len(v),3:6]
     visibility = bake_occlusion(parts)
     # Reuse the full-detail AO bake on a separate view through closed glass.
     extra=[]

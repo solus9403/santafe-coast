@@ -8,6 +8,10 @@ half3 CoastGrade(half3 c){
 }
 // Integrate the exponential height profile up to the visible surface.
 // The sky terminates at the far end of the scattering layer.
+// Three solar columns through a drifting broken marine cloud layer.
+float CoastBeam(float2 p){
+ return smoothstep(-.62,.68,sin(p.x)+.78*sin(p.y)+.44*sin(p.x*2.7+p.y));
+}
 half3 CoastScatter(float3 delta){
  float d=max(.01,length(delta)); float3 ray=delta/d;
  d=min(220,d);
@@ -15,6 +19,10 @@ half3 CoastScatter(float3 delta){
  float density=exp(-max(0,_WorldSpaceCameraPos.y)*.052);
  float column=density*d*(abs(dy)<.003?1-.5*dy:(1-exp(-dy))/dy);
  float phase=rsqrt(max(.065,1.49-1.4*dot(ray,_CoastSun)));
- return half3(1,.86,.64)*(1-exp(-.00115*column))*(.18+.22*phase*phase*phase);
+ float2 slope=_CoastSun.xz/max(.2,_CoastSun.y);
+ float2 origin=(_WorldSpaceCameraPos.xz-_WorldSpaceCameraPos.y*slope)*.078+_Time.y*float2(.015,.008);
+ float2 stepUV=(ray.xz-ray.y*slope)*d*.026;
+ float beam=.48*CoastBeam(origin+.5*stepUV)+.33*CoastBeam(origin+1.5*stepUV)+.19*CoastBeam(origin+2.5*stepUV);
+ return half3(1,.88,.69)*(1-exp(-.00122*column))*(.56+.87*beam)*(.18+.22*phase*phase*phase);
 }
 #endif

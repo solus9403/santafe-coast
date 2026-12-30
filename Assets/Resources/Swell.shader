@@ -38,7 +38,9 @@ float4 frag(v2f i):SV_Target{
  float2 edge=saturate(min(uv,1-uv)*12);
  float3 reflected=tex2D(_Reflection,clamp(uv+slope*.165,.002,.998)).rgb;
  float3 sky=lerp(float3(.51,.66,.75),reflected,edge.x*edge.y*step(.01,i.mirror.w));
- float distanceToShore=length(p-float2(106,0))-115;
+ float2 coast=p-float2(310,0);
+ float angle=atan2(coast.y,-coast.x);
+ float distanceToShore=length(coast)-355+24*cos(3*angle)+12*cos(5*angle);
  float foam=(1-smoothstep(.2,7,distanceToShore))*smoothstep(.39,.72,coastNoise(p*.85+t*.16)+slope.x);
  float3 water=lerp(float3(.08,.39,.43),float3(.025,.18,.25),smoothstep(0,75,distanceToShore))*(1+.7*slope.y);
  float sun=pow(saturate(dot(reflect(-v,n),normalize(_WorldSpaceLightPos0.xyz))),180);
