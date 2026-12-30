@@ -1,21 +1,51 @@
 Shader "Coast/Swell" {
-SubShader {Tags {"RenderType"="Opaque"} 
+Properties {
+ _Reflection("Reflected coast",2D)="gray"{}
+ _Ripple("Ripple normal",2D)="bump"{}
+}
+SubShader {Tags {"RenderType"="Opaque" "Queue"="Geometry+40"}
+Pass {
+Tags {"LightMode"="ForwardBase"}
 CGPROGRAM
-#pragma surface surf Standard vertex:vert
 #pragma target 3.0
-float wave(float2 p){
-float t=_Time.y;
-return .075*sin(p.x*1.6+p.y*.42+t)+.04*cos(p.y*2.7+t*1.3+p.x)+.021*sin(p.x*5.9-p.y*2.8+t*2.2)+.013*sin(p.x*9.1+p.y*6.2-t*1.7);}
-void vert(inout appdata_full v){v.vertex.y+=wave(v.vertex.xz);}
-struct Input{float3 worldPos;float3 viewDir;};
-void surf(Input IN,inout SurfaceOutputStandard o){
-float2 p=IN.worldPos.xz;float h=wave(p);
-float2 s=float2(h-wave(p+float2(.03,0)),h-wave(p+float2(0,.03)))*9;
-o.Normal=normalize(float3(s,1));float dist=length(p-float2(106,0));
-float foam=saturate((123-dist)*.18+3*h)*.37;
-o.Albedo=lerp(float3(.107,.285,.354),float3(.57,.72,.68),foam);
-o.Metallic=.19;o.Smoothness=.83;
+#pragma vertex vert
+#pragma fragment frag
+#pragma multi_compile_fog
+#include "UnityCG.cginc"
+#include "Lighting.cginc"
+#include "CoastNoise.cginc"
+sampler2D _Reflection,_Ripple;
+float4x4 _MirrorVP;
+struct v2f{float4 pos:SV_POSITION;float3 world:TEXCOORD0;float4 mirror:TEXCOORD1;UNITY_FOG_COORDS(2)};
+v2f vert(appdata_base v){
+ v2f o;float3 p=mul(unity_ObjectToWorld,v.vertex).xyz;
+ o.mirror=mul(_MirrorVP,float4(p,1));
+ p.y+=.092*(coastNoise(p.xz*.052+_Time.y*.12)-.5);
+ o.world=p;o.pos=UnityWorldToClipPos(p);UNITY_TRANSFER_FOG(o,o.pos);return o;
+}
+float4 frag(v2f i):SV_Target{
+ float2 p=i.world.xz;float t=_Time.y;
+ float2 a=UnpackNormal(tex2D(_Ripple,p*float2(.044,.125)+t*float2(.009,.018))).xy;
+ float2 b=UnpackNormal(tex2D(_Ripple,p.yx*.09-t*float2(.012,.006))).yx;
+ float fade=1-smoothstep(18,135,length(i.world.xz-_WorldSpaceCameraPos.xz));
+ float2 swell=float2(coastNoise(p*float2(.23,.83)+t*.19),coastNoise(p.yx*float2(.45,.12)-t*.13))-.5;
+ float2 slope=((a+b)*.24+swell*.17)*fade;
+ float3 n=normalize(float3(slope.x,1,slope.y));
+ float3 v=normalize(_WorldSpaceCameraPos-i.world);
+ float fresnel=.13+.66*pow(1-saturate(dot(n,v)),5);
+ float2 uv=i.mirror.xy/max(.001,i.mirror.w)*.5+.5;
+ float2 edge=saturate(min(uv,1-uv)*12);
+ float3 reflected=tex2D(_Reflection,clamp(uv+slope*.165,.002,.998)).rgb;
+ float3 sky=lerp(float3(.51,.66,.75),reflected,edge.x*edge.y*step(.01,i.mirror.w));
+ float distanceToShore=length(p-float2(106,0))-115;
+ float foam=(1-smoothstep(.2,7,distanceToShore))*smoothstep(.39,.72,coastNoise(p*.85+t*.16)+slope.x);
+ float3 water=lerp(float3(.08,.39,.43),float3(.025,.18,.25),smoothstep(0,75,distanceToShore))*(1+.7*slope.y);
+ float sun=pow(saturate(dot(reflect(-v,n),normalize(_WorldSpaceLightPos0.xyz))),180);
+ float3 col=lerp(water,sky,fresnel)+_LightColor0.rgb*sun*.8;
+ col=lerp(col,float3(.76,.86,.86),foam*.65);
+ UNITY_APPLY_FOG(i.fogCoord,col);return float4(col,1);
 }
 ENDCG
+}
 }
 }

@@ -12,8 +12,8 @@ CGPROGRAM
 #pragma target 3.0
 sampler2D _BumpMap;
 float4 _Color;float _Perforated;
-struct Input {float2 uv_MainTex;float3 local;float3 viewDir;};
-void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.local=v.vertex.xyz;}
+struct Input {float2 uv_MainTex;float3 local;float visibility;float3 viewDir;};
+void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.local=v.vertex.xyz;o.visibility=v.color.a;}
 void surf(Input i,inout SurfaceOutputStandard o){
  float2 u=i.uv_MainTex;
  float3 n=UnpackNormal(tex2D(_BumpMap,u));
@@ -27,7 +27,7 @@ void surf(Input i,inout SurfaceOutputStandard o){
  float edge=pow(1-saturate(abs(normalize(i.viewDir).z)),4);
  o.Albedo=_Color.rgb*(1-.42*hole)*(.976+.048*n.x+.022*fine.y)*ao;
  o.Normal=normalize(float3(n.xy*.51,1));
- o.Occlusion=ao;
+ o.Occlusion=ao*lerp(.51,1,i.visibility)*(1-.35*hole);
  o.Smoothness=.285+.08*edge+.038*n.y+.017*fine.x-.16*hole;
 }
 ENDCG

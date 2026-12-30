@@ -1,5 +1,6 @@
 Shader "Coast/Shadowline" {
 Properties{
+_Sky("HDR panorama",2D)="gray"{}
 _MainTex("Albedo",2D)="white"{}
 _MR("GLTF MR",2D)="white"{}
 _Normal("Normal",2D)="bump"{}
@@ -12,13 +13,14 @@ SubShader {
 Tags {"RenderType"="Opaque"}
 Cull Off
 CGPROGRAM
-#pragma surface surf Standard fullforwardshadows vertex:vert
+#pragma surface surf Standard fullforwardshadows vertex:vert addshadow
 #pragma target 3.0
 #include "Windows.cginc"
-sampler2D _MainTex,_MR,_Normal;
+sampler2D _MainTex,_MR,_Normal,_Sky;
+float4 _Sky_HDR;
 float4 _Tint;float _Apply,_Matte,_Wheel;
-struct Input {float2 uv_MainTex;float3 local;};
-void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.local=v.vertex.xyz;}
+struct Input {float2 uv_MainTex;float3 local;float visibility;float3 worldRefl;INTERNAL_DATA};
+void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.local=v.vertex.xyz;o.visibility=v.color.a;}
 void surf(Input IN,inout SurfaceOutputStandard o){
 float2 uv=IN.uv_MainTex;float3 a=tex2D(_MainTex,uv).rgb;float3 mr=tex2D(_MR,uv).rgb;
 float3 p=IN.local;float x=abs(p.x),y=p.y,z=p.z;
@@ -42,15 +44,20 @@ mask=max(mask,flank*(1-_Wheel)*_Apply*smoothstep(.048,.12,b)*(1-smoothstep(.53,.
 float3 tint=_Tint.rgb*clamp((b+.03)/.345,.48,1.27);
 o.Albedo=lerp(a,tint,mask);
 o.Metallic=lerp(mr.b*.82,.31-.18*_Matte,mask);
-o.Smoothness=lerp(clamp(1-mr.g,.19,.91),.89-.55*_Matte,mask);
+o.Smoothness=lerp(clamp(1-mr.g,.19,.91),saturate(.91-.52*_Matte-.105*mr.g),mask);
 float rubber=_Wheel*(1-smoothstep(.12,.28,b));
 o.Albedo=lerp(o.Albedo,a*float3(.66,.78,.89),glassZone);
 o.Metallic=lerp(lerp(o.Metallic,.24,glassZone),.015,rubber);
 o.Smoothness=lerp(lerp(o.Smoothness,.94,glassZone),.22,rubber);
 float3 n=UnpackNormal(tex2D(_Normal,uv));
 o.Normal=normalize(float3(n.xy*(1-.61*max(mask,glassZone)),max(.2,n.z)));
-o.Occlusion=lerp(.71,1,smoothstep(.22,.82,y+_Wheel*.42));
+o.Occlusion=lerp(.47,1,IN.visibility)*lerp(.71,1,smoothstep(.22,.82,y+_Wheel*.42));
 o.Emission=a*smoothstep(.78,.94,b)*.36;
+float3 ray=normalize(WorldReflectionVector(IN,o.Normal));
+float2 sphere=float2(.5-atan2(ray.z,ray.x)*.15915494,1-acos(clamp(ray.y,-1,1))*.31830989);
+half4 panorama=tex2Dlod(_Sky,float4(sphere,0,1.8+5*(1-o.Smoothness)));
+float3 environment=_Sky_HDR.x>0?DecodeHDR(panorama,_Sky_HDR):panorama.rgb;
+o.Emission+=min(environment,2.5)*(.04+.11*o.Smoothness)*mask*o.Occlusion;
 if(_Wheel<.5){float seal=smoothstep(-.018,-.011,gap);o.Albedo=lerp(o.Albedo,float3(.022,.025,.029),seal);o.Metallic*=1-seal;o.Smoothness=lerp(o.Smoothness,.34,seal);o.Emission*=1-seal;}
 }
 ENDCG

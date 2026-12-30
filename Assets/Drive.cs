@@ -30,10 +30,6 @@ public class Drive:MonoBehaviour{
  
  foreach(string k in new[]{"moss","leather","tire"})Grain(M(k),"hideN",3,k=="tire"?.24f:.62f);
  Grain(M("paint"),"hideN",7,.022f);
- var sea=M("215574","306374",.6f);Grain(sea,"pavementN",85,.31f);
- var ripples=new Texture2D(512,512);for(int i=0;i<512;i++)for(int j=0;j<512;j++){
- float w=.52f+.58f*Mathf.PerlinNoise(i*.029f,j*.27f)+.15f*Mathf.PerlinNoise(i*.1f,j*.69f);
- ripples.SetPixel(i,j,new Color(w,w,w));}ripples.Apply();sea.mainTexture=ripples;sea.mainTextureScale=new Vector2(55,42);
  M("rotor","48494d",.38f);
  M("glass").SetFloat("_Glossiness",.87f);M("glass").SetFloat("_Metallic",.33f);
  M("tire").color=C("0e1013");M("trim").color=C("1a1b1e");M("silver").SetFloat("_Metallic",.72f);
@@ -58,7 +54,7 @@ public class Drive:MonoBehaviour{
  if(i<h&&j<w){tt[k++]=n;tt[k++]=n+1;tt[k++]=n+w+1;tt[k++]=n+1;tt[k++]=n+w+2;tt[k++]=n+w+1;}}
  if(flip)System.Array.Reverse(tt);
  var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.vertices=vv;mesh.uv=uv;mesh.triangles=tt;mesh.RecalculateNormals();mesh.RecalculateTangents();
- var g=new GameObject(name);g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=mat;if(name=="Shore stone")g.SetActive(false);return mesh;
+ var g=new GameObject(name);g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=mat;if(name=="Water"){g.layer=11;g.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;}if(name=="Shore stone")g.SetActive(false);return mesh;
  }
  Vector3 Polar(float a,float r,float y)=>V(106-r*Mathf.Cos(a),y,r*Mathf.Sin(a));
  const float tau=6.28318531f;
@@ -139,7 +135,7 @@ public class Drive:MonoBehaviour{
  g.SetActive(false);Destroy(g);
  }
  foreach(var batch in batches){
- var g=new GameObject("Road markings");g.layer=9;
+ var g=new GameObject("Road markings");g.layer=12;
  var mesh=new Mesh();mesh.CombineMeshes(batch.Value.ToArray(),true,true);
  mesh.UploadMeshData(true);g.AddComponent<MeshFilter>().sharedMesh=mesh;
  g.AddComponent<MeshRenderer>().sharedMaterial=batch.Key;
@@ -170,14 +166,14 @@ public class Drive:MonoBehaviour{
  #endif
  CoastStage("lighting");yield return null;
  cam=new GameObject("Lens").AddComponent<Camera>();cam.nearClipPlane=.075f;cam.farClipPlane=1200;
- RenderSettings.skybox=new Material(sky);RenderSettings.skybox.SetTexture("_MainTex",Resources.Load<Texture2D>("sky"));RenderSettings.skybox.SetFloat("_Exposure",.92f);
+ RenderSettings.skybox=new Material(Resources.Load<Shader>("CoastSky")??sky);RenderSettings.skybox.SetTexture("_MainTex",Resources.Load<Texture2D>("sky"));RenderSettings.skybox.SetFloat("_Exposure",.92f);
  var sun=new GameObject().AddComponent<Light>();sun.type=LightType.Directional;sun.transform.rotation=Quaternion.Euler(39,198,0);sun.shadows=LightShadows.Soft;sun.intensity=1.04f;RenderSettings.sun=sun;
  RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;RenderSettings.ambientSkyColor=C("b0bfd3");RenderSettings.ambientEquatorColor=C("939ba4");RenderSettings.ambientGroundColor=C("66625e");
  RenderSettings.fog=true;RenderSettings.fogColor=C("c3d5df");RenderSettings.fogDensity=.00425f;
  QualitySettings.shadowDistance=52;QualitySettings.shadowCascades=4;QualitySettings.shadowResolution=ShadowResolution.High;
  QualitySettings.anisotropicFiltering=web?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;QualitySettings.antiAliasing=Application.platform==RuntimePlatform.WebGLPlayer?2:4;
- if(web){QualitySettings.shadows=ShadowQuality.Disable;QualitySettings.antiAliasing=0;cam.allowHDR=false;cam.allowMSAA=false;cam.enabled=false;}
- sun.shadowNormalBias=.21f;sun.shadowBias=.028f;sun.shadowStrength=.88f;
+ if(web){QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=34;QualitySettings.shadowCascades=0;QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.antiAliasing=0;cam.allowHDR=false;cam.allowMSAA=false;cam.enabled=false;}
+ sun.shadowNormalBias=.21f;sun.shadowBias=.075f;sun.shadowStrength=.69f;
  foreach(string k in new[]{"ShadowColor","ShadowN","hideN","pavement","pavementN"}){var tex=Resources.Load<Texture2D>(k);tex.anisoLevel=web?2:8;tex.filterMode=FilterMode.Trilinear;}
  car=new GameObject("MX5 FL").transform;
  var keys="paint trim dark silver light red glass tire leather moss cyan screen".Split(' ');var colors="777f70 242629 101115 bfc4c8 efffff ff2535 253343 18191b 353237 c2c2ac 53eee0 151b29".Split(' ');
@@ -190,10 +186,12 @@ public class Drive:MonoBehaviour{
  M("rotor").SetFloat("_Metallic",.36f);
  foreach(string key in new[]{"shadow","rubber"}){
  var m=mats[key]=new Material(Resources.Load<Shader>("Shadowline"));
- m.SetFloat("_Wheel",key=="rubber"?1:0);m.mainTexture=Resources.Load<Texture2D>("ShadowColor");m.SetTexture("_MR",Resources.Load<Texture2D>("ShadowMR"));m.SetTexture("_Normal",Resources.Load<Texture2D>("ShadowN"));}
+ m.SetTexture("_Sky",Resources.Load<Texture2D>("sky"));m.SetFloat("_Wheel",key=="rubber"?1:0);m.mainTexture=Resources.Load<Texture2D>("ShadowColor");m.SetTexture("_MR",Resources.Load<Texture2D>("ShadowMR"));m.SetTexture("_Normal",Resources.Load<Texture2D>("ShadowN"));}
  CoastStage("vehicle");yield return null;
  var data=Resources.Load<TextAsset>("Car").bytes;
  using(var r=new BinaryReader(new MemoryStream(data))){
+ bool baked=r.ReadUInt32()==0x31304f41;
+ if(!baked)r.BaseStream.Position=0;
  int loaded=0;while(r.BaseStream.Position<data.Length){
  if(web&&loaded++%90==0)yield return null;
  string key="";char c;while((c=r.ReadChar())!=10)key+=c;
@@ -204,11 +202,13 @@ public class Drive:MonoBehaviour{
  var ns=new Vector3[vs.Length];var uv=new Vector2[vs.Length];
  for(int i=0;i<vs.Length;i++){vs[i]=V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())-groups[id].localPosition;ns[i]=V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());}
  for(int i=0;i<ts.Length;i++)ts[i]=r.ReadInt32();
+ var visibility=new Color32[vs.Length];
+ for(int i=0;i<vs.Length;i++)visibility[i]=new Color32(255,255,255,baked?r.ReadByte():(byte)255);
  // Keep the moving trim behind the tapered steel skin even at the sill.
  if(id=="door"&&parts[1]!="shadow")
  for(int j=0;j<vs.Length;j++)vs[j].x+=.052f;
  if(id=="cabin")for(int j=0;j<vs.Length;j++)if(vs[j].z>.64f)vs[j].z=.64f+(vs[j].z-.64f)*.57f;
- var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.vertices=vs;mesh.triangles=ts;mesh.normals=ns;mesh.uv=uv;mesh.RecalculateTangents();g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=M(parts[1]);}}
+ var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};mesh.vertices=vs;mesh.triangles=ts;mesh.normals=ns;mesh.colors32=visibility;mesh.uv=uv;mesh.RecalculateTangents();g.AddComponent<MeshFilter>().sharedMesh=mesh;g.AddComponent<MeshRenderer>().sharedMaterial=M(parts[1]);}}
  CoastStage("materials");yield return null;CombineVehicle();
  hinge=new GameObject("Driver hinge").transform;hinge.SetParent(car,false);hinge.localPosition=V(-.882f,0,.874f);
  groups["door"].SetParent(hinge,true);
@@ -240,6 +240,8 @@ public class Drive:MonoBehaviour{
  
  CoastStage("terrain");yield return null;Random.InitState(8);Coast();
  var water=new Material(Resources.Load<Shader>("Swell"));
+ water.SetTexture("_Ripple",Resources.Load<Texture2D>("pavementN"));
+ gameObject.AddComponent<CoastMirror>().Initialize(cam,water,web);
  int seaGrid=web?72:400;float stride=840f/seaGrid;Surface("Water",seaGrid,seaGrid,(i,j)=>V(106-420+j*stride,-1.02f,420-i*stride),water,.08f);
  var pieces=new List<GameObject>();
  void Piece(Vector3 p,Vector3 scale,string color,float angle){
@@ -256,9 +258,15 @@ public class Drive:MonoBehaviour{
  Nav();
  foreach(var tr in car.GetComponentsInChildren<Transform>(true))tr.gameObject.layer=8;
  if(web){
- var distances=new float[32];distances[9]=95;distances[10]=155;
+ // Only the outer shell and moving door need to cast detailed vehicle shadows.
+ foreach(var part in groups)if(part.Key!="shell"&&part.Key!="door")
+ foreach(var renderer in part.Value.GetComponentsInChildren<Renderer>(true))
+ renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+ var distances=new float[32];distances[12]=95;distances[9]=95;distances[10]=155;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
  if(obj.name=="Granite")obj.layer=9;
+ if(obj.name=="Shoreline"||obj.name=="Bluff"||obj.name=="Breakwater")
+ obj.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
  if(obj.name=="Coastal pine")obj.layer=10;
  }
  cam.layerCullDistances=distances;cam.layerCullSpherical=true;
@@ -267,6 +275,9 @@ public class Drive:MonoBehaviour{
  probe.timeSlicingMode=UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
  capture=probe.RenderProbe();}
  ready=true;cam.enabled=true;CoastStage("render");yield return null;yield return null;CoastStage("ready");
+ if(web&&Application.absoluteURL.Contains("test=sea")){
+ walker=V(-4.5f,0,0);look=-65;pitch=7;
+ }
  if(web&&Application.absoluteURL.Contains("test=paint")){
  walker=V(-3.65f,0,.25f);look=90;pitch=13;paint=1;freeLook=false;
  }
@@ -459,6 +470,8 @@ public class Drive:MonoBehaviour{
  spin[wi]=(spin[wi]+travel*Mathf.Sqrt(along*along+side*side)*Mathf.Rad2Deg/.38f)%360;
  p.Value.localRotation=Quaternion.AngleAxis(Mathf.Atan2(side,along)*Mathf.Rad2Deg,Vector3.up)*Quaternion.AngleAxis((float)spin[wi],Vector3.right);}
  M("464851").SetMatrix("_Vehicle",car.worldToLocalMatrix);
+ var lightRay=car.InverseTransformDirection(RenderSettings.sun.transform.forward);
+ M("464851").SetVector("_ShadowOffset",lightRay/Mathf.Max(.1f,-lightRay.y));
  groups["steer"].localRotation=Quaternion.Euler(0,0,-turn*105);
 
  foreach(Transform t in car)if(t.gameObject.activeSelf==(mode==2)&&t.name=="badge")t.gameObject.SetActive(mode!=2);

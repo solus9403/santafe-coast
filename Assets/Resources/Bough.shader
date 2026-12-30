@@ -1,12 +1,25 @@
 Shader "Coast/Bough" {
 SubShader { Tags { "RenderType"="Opaque" } Cull Off
 CGPROGRAM
-#pragma surface surf Lambert addshadow
+#pragma surface surf Leaf addshadow noforwardadd
 #pragma target 3.0
-struct Input { float4 color : COLOR; };
-void surf(Input IN,inout SurfaceOutput o){
- o.Albedo=IN.color.rgb*.78;
- o.Emission=IN.color.rgb*.285;
+#include "CoastNoise.cginc"
+struct Input{float4 color:COLOR;float3 worldPos;float facing:VFACE;};
+// Thin foliage: wrapped diffuse and a forward scattering lobe on the back face.
+half4 LightingLeaf(SurfaceOutput s,half3 L,half3 V,half atten){
+ half nl=dot(s.Normal,L);
+ half wrap=saturate((nl+.32)/1.32);
+ half forward=pow(saturate(dot(-L,V)),4);
+ half trans=s.Gloss*saturate(-nl+.15)*(.26+.86*forward);
+ return half4(s.Albedo*_LightColor0.rgb*atten*(wrap+half3(.89,1.22,.54)*trans),1);
+}
+void surf(Input i,inout SurfaceOutput o){
+ float leaf=smoothstep(.005,.054,i.color.g-i.color.r);
+ float variation=.9+.2*coastNoise(i.worldPos.xz*.8+i.worldPos.y*.22);
+ o.Albedo=i.color.rgb*variation;
+ o.Normal=float3(0,0,i.facing<0?-1:1);
+ o.Gloss=leaf;
+ o.Emission=i.color.rgb*.08;
 }
 ENDCG
 }

@@ -8,25 +8,40 @@ Tags {"RenderType"="Opaque"}
 CGPROGRAM
 #pragma surface surf Standard fullforwardshadows
 #pragma target 3.0
+#include "CoastNoise.cginc"
 sampler2D _MainTex,_BumpMap;
 float4x4 _Vehicle;
+float4 _ShadowOffset;
+float footprint(float2 p,float2 extent,float softness){
+ float2 q=abs(p)-extent+.19;
+ float d=length(max(q,0))+min(0,max(q.x,q.y))-.19;
+ return 1-smoothstep(-softness,softness,d);
+}
 struct Input { float2 uv_MainTex; float3 worldPos; };
 void surf(Input i,inout SurfaceOutputStandard o){
  float2 uv=i.uv_MainTex;
  float3 base=tex2D(_MainTex,uv).rgb;
  float3 fine=tex2D(_MainTex,uv*3.0+.27).rgb;
- float macro=tex2D(_MainTex,i.worldPos.xz*.032).g;
+ float macro=.65*coastNoise(i.worldPos.xz*.22)+.35*coastNoise(i.worldPos.xz*1.88);
+ float patch=smoothstep(.34,.75,macro);
  float lane=abs(frac((uv.x*4.33333-1.5)/5)*5-2.5);
  float track=1-smoothstep(.04,.47,abs(lane-.8));
- float2 p=abs(mul(_Vehicle,float4(i.worldPos,1)).xz);
+ float2 local=mul(_Vehicle,float4(i.worldPos,1)).xz;
+ float2 p=abs(local);
+ // Project the lower body, belt line and roof with a widening penumbra.
+ float2 dir=_ShadowOffset.xz;
+ float body=footprint(local-.46*dir,float2(.92,2.39),.06);
+ float belt=footprint(local-1.07*dir,float2(.91,2.30),.11);
+ float roof=footprint(local-1.72*dir+float2(0,.49),float2(.76,1.67),.18);
+ float penumbra=max(max(body,belt),roof);
  float under=(1-smoothstep(.52,1.24,p.x))*(1-smoothstep(1.73,2.72,p.y));
  float contact=1-smoothstep(.02,.37,length((p-float2(.799,1.426))*float2(1.3,1)));
- float shade=(1-.44*under)*(1-.7*contact);
- o.Albedo=(base*.68+fine*.32)*float3(.65,.67,.69)*(.9+.25*macro-.056*track)*shade;
- o.Occlusion=shade;
+ float shade=(1-.32*under)*(1-.65*contact)*(1-.34*penumbra);
+ o.Albedo=(base*.68+fine*.32)*float3(.65,.67,.69)*(.85+.27*macro-.056*track)*shade;
+ o.Occlusion=(1-.5*under)*lerp(.8,1,saturate(fine.g*2));
  float3 n=UnpackNormal(tex2D(_BumpMap,uv)),f=UnpackNormal(tex2D(_BumpMap,uv*3+.27));
  o.Normal=normalize(float3(n.xy*.32+f.xy*.23,1));
- o.Smoothness=.18+.085*track+.08*(1-fine.g);
+ o.Smoothness=.14+.095*track+.14*patch+.07*(1-fine.g);
 }
 ENDCG
 }
