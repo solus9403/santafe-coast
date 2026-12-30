@@ -1,3 +1,10 @@
+const coastHour=document.querySelector('#hour');
+function showClock(){
+ const m=Math.round(Number(coastHour.value)*60);
+ document.querySelector('#clockValue').value=[Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+coastHour.oninput=showClock;
+showClock();
 const pointerCanvas=document.querySelector('canvas');
 const controls=document.querySelector('#lookSettings');
 const sensitivity=document.querySelector('#sensitivity');

@@ -20,10 +20,15 @@ void finishCoast(Input i, SurfaceOutput o,inout fixed4 col){
 void surf(Input i,inout SurfaceOutput o){
  float leaf=smoothstep(.005,.054,i.color.g-i.color.r);
  float variation=.9+.2*coastNoise(i.worldPos.xz*.8+i.worldPos.y*.22);
- o.Albedo=i.color.rgb*variation;
+ float2 grain=float2(i.worldPos.x+i.worldPos.z*.57,i.worldPos.y);
+ float bark=coastNoise(grain*float2(19,2.1));
+ float needles=coastNoise((grain+i.worldPos.zy*.63)*13);
+ float detail=lerp(.57+.85*bark,.61+.77*needles,leaf);
+ o.Albedo=i.color.rgb*variation*detail;
+ o.Albedo*=lerp(half3(.73,.8,.66),half3(1.17,1.07,.84),variation*4-3.5);
  o.Normal=float3(0,0,i.facing<0?-1:1);
  o.Gloss=leaf;
- o.Emission=i.color.rgb*.08;
+ o.Emission=i.color.rgb*.065*_CoastTint;
 }
 ENDCG
 }

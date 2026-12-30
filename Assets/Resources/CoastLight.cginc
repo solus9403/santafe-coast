@@ -1,7 +1,11 @@
 #ifndef COAST_LIGHT
 #define COAST_LIGHT
 float3 _CoastSun;
+half3 _CoastTint;
+half _Day,_Dusk;
 half3 CoastGrade(half3 c){
+ // Keep the contrast curve monotone at solar and water glints.
+ c=clamp(c,0,1.18);
  half l=dot(c,half3(.2126,.7152,.0722));
  c=lerp(l.xxx,c,1.045);
  return saturate(c+c*(1-c)*(.14*(c-.45)+lerp(half3(-.032,.008,.058),half3(.07,.025,-.039),saturate(l))));
@@ -18,11 +22,11 @@ half3 CoastScatter(float3 delta){
  float dy=max(-1.5,ray.y*d*.052);
  float density=exp(-max(0,_WorldSpaceCameraPos.y)*.052);
  float column=density*d*(abs(dy)<.003?1-.5*dy:(1-exp(-dy))/dy);
- float phase=rsqrt(max(.065,1.49-1.4*dot(ray,_CoastSun)));
+ float phase=rsqrt(max(.11,1.49-1.4*dot(ray,_CoastSun)));
  float2 slope=_CoastSun.xz/max(.2,_CoastSun.y);
  float2 origin=(_WorldSpaceCameraPos.xz-_WorldSpaceCameraPos.y*slope)*.078+_Time.y*float2(.015,.008);
  float2 stepUV=(ray.xz-ray.y*slope)*d*.026;
  float beam=.48*CoastBeam(origin+.5*stepUV)+.33*CoastBeam(origin+1.5*stepUV)+.19*CoastBeam(origin+2.5*stepUV);
- return half3(1,.88,.69)*(1-exp(-.00122*column))*(.56+.87*beam)*(.18+.22*phase*phase*phase);
+ return _Day*_CoastTint*half3(1,.88,.69)*(1-exp(-.00122*column))*(.56+.87*beam)*(.18+.145*phase*phase*phase);
 }
 #endif

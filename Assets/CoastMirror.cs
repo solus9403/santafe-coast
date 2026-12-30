@@ -21,6 +21,7 @@ public sealed class CoastMirror : MonoBehaviour {
   target.Create();
   water.SetTexture("_Reflection",target);
  }
+ public void Invalidate(){captured=false;}
  void LateUpdate(){
   if(!source||!source.enabled||!source.gameObject.activeInHierarchy)return;
   var eye=source.transform;

@@ -1,31 +1,44 @@
 Shader "Coast/Terrain" {
- Properties { _MainTex("Grass",2D)="white"{} _BumpMap("Stone",2D)="bump"{} _BumpScale("Detail",Float)=.44 }
- SubShader { Tags {"RenderType"="Opaque" "Queue"="Geometry+20"}
- Pass {
- CGPROGRAM
- #pragma vertex vert
- #pragma fragment frag
- #include "UnityCG.cginc"
- #include "CoastLight.cginc"
- sampler2D _MainTex,_BumpMap;
- float _BumpScale;
- struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;half3 light:TEXCOORD1;half4 mist:TEXCOORD2;};
- V vert(appdata_base v){
-  V o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.texcoord.xy;
-  float3 p=mul(unity_ObjectToWorld,v.vertex).xyz-_WorldSpaceCameraPos;
-  o.light=half3(.46,.49,.52)+half3(.72,.68,.54)*saturate(dot(UnityObjectToWorldNormal(v.normal),_CoastSun));
-  o.mist=half4(CoastScatter(p),saturate(1-exp(-.003*length(p))));
-  return o;
+ Properties {
+ _MainTex("Grass",2D)="white"{}
+ _Soil("Mineral",2D)="gray"{}
+ _BumpMap("Stone",2D)="bump"{}
+ _BumpScale("Detail",Float)=.44
+ _Stone("Stone",Float)=0
  }
- half4 frag(V i):SV_Target{
-  half3 grain=UnpackNormal(tex2D(_BumpMap,i.uv));
-  half3 c=tex2D(_MainTex,i.uv).rgb*i.light*(1+grain.x*_BumpScale*.35);
-  half3 strata=tex2D(_MainTex,i.uv.yx*.173+.43).rgb;
-  half3 detail=tex2D(_MainTex,i.uv*4.7).rgb;
-  c*=lerp(half3(.76,.84,.71),half3(1.28,1.14,.92),smoothstep(.19,.68,strata.r))*(.82+.41*detail.g);
-  return half4(CoastGrade(lerp(c,half3(.76,.83,.87),i.mist.w)+i.mist.rgb),1);
+ SubShader { Tags {"RenderType"="Opaque" "Queue"="Geometry+20"}
+ CGPROGRAM
+ #pragma surface surf Standard fullforwardshadows noforwardadd finalcolor:grade
+ #pragma target 3.0
+ #include "CoastLight.cginc"
+ sampler2D _MainTex,_BumpMap,_Soil;
+ half _BumpScale,_Stone;
+ struct Input {float2 uv_MainTex;float3 worldPos;float3 worldNormal;INTERNAL_DATA};
+ void grade(Input i,SurfaceOutputStandard o,inout fixed4 c){
+  c.rgb=CoastGrade(c.rgb+CoastScatter(i.worldPos-_WorldSpaceCameraPos));
+ }
+ void surf(Input i,inout SurfaceOutputStandard o){
+  float3 p=i.worldPos;
+  float2 uv=i.uv_MainTex;
+  half3 n=abs(WorldNormalVector(i,float3(0,0,1)));
+  half3 w=n*n*n*n;w/=max(.001,w.x+w.y+w.z);
+  float3 q=p*.56;
+  half3 mineral=tex2D(_Soil,q.zy).rgb*w.x+tex2D(_Soil,q.xz).rgb*w.y+tex2D(_Soil,q.xy).rgb*w.z;
+  half3 grass=tex2D(_MainTex,uv).rgb;
+  half3 fine=tex2D(_MainTex,uv.yx*4.2).rgb;
+  half patch=tex2D(_MainTex,p.xz*.024).g;
+  half exposed=max(_Stone,smoothstep(.42,.76,1-n.y+patch*.78+.18*fine.r));
+  half wet=1-smoothstep(-1.04,-.54,p.y+mineral.g*.14);
+  half3 rock=mineral*lerp(half3(.82,.79,.76),half3(1.28,1.04,.78),patch);
+  half3 soil=lerp(grass*half3(.78,.94,.67),mineral*half3(.91,.72,.5),smoothstep(.43,.72,patch));
+  o.Albedo=lerp(soil*(.68+.72*fine.g),rock,exposed)*(1-.42*wet);
+  half2 bump=UnpackNormal(tex2D(_BumpMap,uv*2.7)).xy;
+  o.Normal=normalize(half3(bump*_BumpScale,1));
+  o.Metallic=0;
+  o.Occlusion=.73+.27*saturate(mineral.g*1.7);
+  o.Smoothness=.13+.14*exposed+.42*wet;
  }
  ENDCG
  }
- }
+ Fallback "Diffuse"
 }

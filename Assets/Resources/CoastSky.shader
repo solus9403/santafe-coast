@@ -31,7 +31,16 @@ Shader "Coast/Panorama" {
     dx.x-=round(dx.x);
     dy.x-=round(dy.x);
     half4 raw=tex2Dgrad(_MainTex,uv,dx,dy);
-    return half4(CoastGrade(DecodeHDR(raw,_MainTex_HDR)*_Exposure+CoastScatter(d*220)),1);
+    // Mask panorama ground and compress the original baked solar highlight.
+    half3 hdr=max(0,DecodeHDR(raw,_MainTex_HDR)*_Exposure);
+    half3 sky=hdr/(1+.43*max(hdr.r,max(hdr.g,hdr.b)));
+    sky=lerp(half3(.75,.82,.87),sky*1.18,smoothstep(.005,.155,d.y));
+    float sun=saturate(dot(d,_CoastSun));
+    half3 day=sky*_CoastTint+half3(1,.38,.12)*_Dusk*pow(sun,10)*.53;
+    day+=half3(1,.84,.58)*_Day*(.27*pow(sun,188)+smoothstep(.99991,.99998,sun));
+    half3 night=lerp(half3(.14,.19,.30),half3(.017,.031,.085),smoothstep(0,.58,d.y));
+    night+=sky*.055;
+    return half4(CoastGrade(lerp(night,day,_Day)+CoastScatter(d*220)),1);
    }
    ENDCG
   }

@@ -68,8 +68,8 @@ public class Drive:MonoBehaviour{
  float Hill(float a,float r){
  float d=Mathf.Max(0,102-r);return -.06f+Mathf.SmoothStep(0,1,d/18)*(.45f*d+4)*(Fbm(r*Mathf.Cos(a)*.063f,r*Mathf.Sin(a)*.063f)+.14f);}
  void Coast(){
- var grass=M("cliffgrass","d1cda0");if(web)grass.shader=Resources.Load<Shader>("CoastTerrain");grass.mainTexture=Resources.Load<Texture2D>("grass");Grain(grass,"pavementN",1,.44f);
- var stone=M("rock","a49a86");stone.mainTexture=Resources.Load<Texture2D>("pavement");Grain(stone,"pavementN",1,.83f);
+ var grass=M("cliffgrass","d1cda0");grass.shader=Resources.Load<Shader>("CoastTerrain");grass.SetTexture("_Soil",Resources.Load<Texture2D>("pavement"));grass.mainTexture=Resources.Load<Texture2D>("grass");Grain(grass,"pavementN",1,.44f);
+ var stone=M("rock","a49a86");stone.shader=Resources.Load<Shader>("CoastTerrain");stone.SetFloat("_Stone",1);stone.SetTexture("_Soil",Resources.Load<Texture2D>("pavement"));stone.mainTexture=Resources.Load<Texture2D>("pavement");Grain(stone,"pavementN",1,.83f);
  for(int l=0;l<3;l++){
  int layer=l;var mountain=new Material(Resources.Load<Shader>("Ridge"));mountain.mainTexture=Resources.Load<Texture2D>("grass");
  int rings=web?14:70,stepsAround=web?240:1440;Surface("Ridge",rings,stepsAround,(i,j)=>{
@@ -88,13 +88,13 @@ public class Drive:MonoBehaviour{
  for(int n=0;n<6;n++){
  int seed=n;
  rocks[n]=Surface("Shore stone",14,24,(i,j)=>{float a=tau*i/24,t=Mathf.PI*(j/14f-.5f),x=Mathf.Cos(a)*Mathf.Cos(t),z=Mathf.Sin(a)*Mathf.Cos(t),y=Mathf.Sin(t);
- float sc=.67f+Fbm(x*1.8f+seed*3,y+z*1.23f)*.7f;return V(x*1.25f+.14f*y,y*.83f,z)*sc;},stone,.54f,false);}
+ float sc=.67f+Fbm(x*1.8f+seed*3,y+z*1.23f)*.7f;return V(x*1.25f+.14f*y,Mathf.Clamp(y*.94f,-.71f,.68f),z)*sc;},stone,.54f,false);}
  for(int i=0;i<(web?490:920);i++){
  float a=Random.value*tau,r=Random.Range(115.2f,125.4f);if(i%4==0)r=Random.Range(92f,100.1f);
  var g=new GameObject("Granite");g.transform.position=Polar(a,r,r>114?-1.37f:Hill(a,r)-.23f);g.transform.rotation=Random.rotation;g.transform.localScale=Vector3.one*Random.Range(.42f,r>114?1.91f:1.08f);g.AddComponent<MeshFilter>().sharedMesh=rocks[i%6];g.AddComponent<MeshRenderer>().sharedMaterial=stone;}
  var trees=new Mesh[5];
  for(int i=0;i<trees.Length;i++)trees[i]=MakeTree(i);
- for(int i=0;i<(web?460:570);i++){
+ for(int i=0;i<(web?620:770);i++){
  float a=Random.value*tau,r=Random.Range(75f,98.5f);float h=Hill(a,r);if(a<.23f||a>tau-.23f)r-=10;var g=new GameObject("Coastal pine");h=Hill(a,r);g.transform.position=Polar(a,r,h-.32f);g.transform.rotation=Quaternion.Euler(Random.Range(-5,6),Random.value*360,Random.Range(-6,6));g.transform.localScale=Vector3.one*Random.Range(.48f,1.21f);
  g.AddComponent<MeshFilter>().sharedMesh=trees[i%5];g.AddComponent<MeshRenderer>().sharedMaterial=foliage;}
  }
@@ -108,14 +108,14 @@ public class Drive:MonoBehaviour{
  Vector3 d=u*Mathf.Cos(j*tau/n)+z*Mathf.Sin(j*tau/n);
  v.Add(a+start*d);v.Add(b+end*d);col.Add(tint);col.Add(tint);int l=k+2*j,m=k+2*((j+1)%n);t.AddRange(new[]{l,m,l+1,l+1,m,m+1});}}
  Color wood=C("4b382c");Segment(Vector3.zero,V(.12f,10,0),.213f,.035f,wood,11);
- for(int j=0;j<(web?22:76);j++){
- float f=j/(web?22f:76f),ang=j*2.4f,l=(2.58f-2.19f*f)*Random.Range(.72f,1.16f);
+ for(int j=0;j<(web?34:76);j++){
+ float f=j/(web?34f:76f),ang=j*2.4f,l=(2.58f-2.19f*f)*Random.Range(.72f,1.16f);
  Vector3 p=V(.12f*f,1.9f+7.98f*f,0),u=V(Mathf.Cos(ang),0,Mathf.Sin(ang)),q=Vector3.Cross(u,Vector3.up);
  Vector3 tip=p+u*l+Vector3.up*Random.Range(-.49f,.55f);Segment(p,tip,.051f,.012f,wood,4);
- for(int i=0;i<(web?7:14);i++){
- float a=.15f+.84f*i/(web?7f:14f),side=i%2==0?1:-1;
+ for(int i=0;i<(web?9:14);i++){
+ float a=.15f+.84f*i/(web?9f:14f),side=i%2==0?1:-1;
  Vector3 c=Vector3.Lerp(p,tip,a),b=c+(u*.33f+q*side*(1-a)*.63f+Vector3.up*Random.Range(-.22f,.35f))*l;
- float w=(web?.139f:.081f)*l;Color color=Color.Lerp(C("1c372f"),C(variant%2==0?"638044":"558361"),Random.Range(.1f,.81f)+f*.16f);
+ float w=(web?.125f:.081f)*l;Color color=Color.Lerp(C("1c372f"),C(variant%2==0?"638044":"558361"),Random.Range(.1f,.81f)+f*.16f);
  int k=v.Count;v.Add(c-q*w);v.Add(c+q*w);v.Add(b+u*w);v.Add(c+Vector3.up*w*1.4f);v.Add(b-Vector3.up*w*.51f);
  col.Add(color*.65f);col.Add(color*.77f);col.Add(color);col.Add(color*1.14f);col.Add(color*.62f);
  t.AddRange(new[]{k,k+1,k+2,k,k+3,k+2,k+1,k+3,k+4,k+2,k+3,k+4});
@@ -157,6 +157,7 @@ public class Drive:MonoBehaviour{
  Cursor.visible=!capture;
  }
  #if UNITY_WEBGL && !UNITY_EDITOR
+ [System.Runtime.InteropServices.DllImport("__Internal")]static extern float CoastHour();
  [System.Runtime.InteropServices.DllImport("__Internal")]static extern float CoastLook(int axis);
  [System.Runtime.InteropServices.DllImport("__Internal")]static extern void CoastStage(string p);
  #else
@@ -217,6 +218,17 @@ public class Drive:MonoBehaviour{
  var ns=new Vector3[vs.Length];var uv=new Vector2[vs.Length];
  for(int i=0;i<vs.Length;i++){vs[i]=V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle())-groups[id].localPosition;ns[i]=V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());}
  for(int i=0;i<ts.Length;i++)ts[i]=r.ReadInt32();
+ // Remove stationary scan fragments inside the rolling envelope, before splitting the glass.
+ if(key=="shell_shadow"){
+ var clean=new List<int>(ts.Length);
+ for(int j=0;j<ts.Length;j+=3){
+ var p=(vs[ts[j]]+vs[ts[j+1]]+vs[ts[j+2]])/3;
+ float dz=Mathf.Abs(p.z)-1.426f,dy=p.y-.38f;
+ if(Mathf.Abs(p.x)>.586f && dy*dy+dz*dz<.407f*.407f)continue;
+ clean.Add(ts[j]);clean.Add(ts[j+1]);clean.Add(ts[j+2]);
+ }
+ ts=clean.ToArray();
+ }
  var visibility=new Color32[vs.Length];
  for(int i=0;i<vs.Length;i++)visibility[i]=new Color32(255,255,255,baked?r.ReadByte():(byte)255);
  // Keep the moving trim behind the tapered steel skin even at the sill.
@@ -260,7 +272,7 @@ public class Drive:MonoBehaviour{
  var glass=panes.AddComponent<MeshRenderer>();glass.sharedMaterial=new Material(Resources.Load<Shader>("Windows"));glass.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
  }
  cam.nearClipPlane=.035f;
- Shader.SetGlobalVector("_CoastSun",-sun.transform.forward);
+ SetHour(14);
  if(groups.TryGetValue("glimpse",out var glimpse)){
  dashGlass=glimpse.GetComponentInChildren<Renderer>();
  foreach(var rd in groups["cabin"].GetComponentsInChildren<Renderer>())
@@ -457,13 +469,37 @@ public class Drive:MonoBehaviour{
  CoastStage("drive "+mode+" "+distance+" "+v+" "+(Time.frameCount-first));
  demoStop=true;yield return new WaitForSeconds(2);demoStop=false;CoastStage("stopped "+v);
  }
+ float hour=-1;
+ void SetHour(float h){
+ if(Mathf.Abs(h-hour)<.001f)return;
+ hour=h;
+ float altitude=53*Mathf.Sin((h-6)*Mathf.PI/13);
+ float day=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-9,10,altitude));
+ float warm=day*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(2,28,altitude)));
+ var sun=RenderSettings.sun;
+ sun.transform.rotation=Quaternion.Euler(Mathf.Max(5,altitude),198+(h-14)*13,0);
+ sun.color=Color.Lerp(C("7894d4"),Color.Lerp(Color.white,C("ffac69"),warm),day);
+ sun.intensity=Mathf.Lerp(.21f,1.04f,day);
+ var tint=Color.Lerp(C("303e64"),Color.Lerp(Color.white,C("ffb482"),warm),day);
+ RenderSettings.ambientSkyColor=C("b0bfd3")*tint;
+ RenderSettings.ambientEquatorColor=C("939ba4")*tint;
+ RenderSettings.ambientGroundColor=C("66625e")*tint;
+ RenderSettings.fogColor=C("c3d5df")*tint;
+ Shader.SetGlobalVector("_CoastSun",-sun.transform.forward);
+ Shader.SetGlobalColor("_CoastTint",tint);
+ Shader.SetGlobalFloat("_Day",day);
+ Shader.SetGlobalFloat("_Dusk",warm);
+ var mirror=GetComponent<CoastMirror>();if(mirror)mirror.Invalidate();
+ }
  void Update(){
  if(!ready)return;
  #if UNITY_WEBGL && !UNITY_EDITOR
+ SetHour(CoastHour());
  float mx=CoastLook(0),my=CoastLook(1);
  #else
  if(Input.GetKeyDown(KeyCode.Tab))SetCapture(Cursor.lockState!=CursorLockMode.Locked);
  freeLook=Cursor.lockState==CursorLockMode.Locked;
+ if(Input.GetKeyDown(KeyCode.T))SetHour(hour>=23?5:hour+1);
  float mx=freeLook?Input.GetAxisRaw("Mouse X")*3.4f*sensitivity:0;
  float my=freeLook?Input.GetAxisRaw("Mouse Y")*3.4f*sensitivity:0;
  #endif

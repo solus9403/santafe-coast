@@ -40,13 +40,14 @@ float4 frag(v2f i):SV_Target{
  float2 slope=(a+b)*.19+swell*.135;
  slope+=wind*(waves.x*.047+capillary.x*.18)+crosswind*(waves.y*.028+capillary.y*.14);
  slope*=fade*(.25+.75*resolve);
+ slope+=.008*waves*(1-smoothstep(42,180,length(p-_WorldSpaceCameraPos.xz)));
  float3 n=normalize(float3(slope.x,1,slope.y));
  float3 v=normalize(_WorldSpaceCameraPos-i.world);
  float fresnel=.065+.78*pow(1-saturate(dot(n,v)),5);
  float2 uv=i.mirror.xy/max(.001,i.mirror.w)*.5+.5;
  float2 edge=saturate(min(uv,1-uv)*12);
  float3 reflected=tex2D(_Reflection,clamp(uv+slope*float2(.072,.145),.002,.998)).rgb;
- float3 sky=lerp(float3(.51,.66,.75),reflected,edge.x*edge.y*step(.01,i.mirror.w));
+ float3 sky=lerp(float3(.51,.66,.75)*_CoastTint,reflected,edge.x*edge.y*step(.01,i.mirror.w));
  float2 coast=p-float2(310,0);
  float angle=atan2(coast.y,-coast.x);
  float distanceToShore=length(coast)-355+24*cos(3*angle)+12*cos(5*angle);
@@ -60,8 +61,8 @@ float4 frag(v2f i):SV_Target{
  float3 water=lerp(float3(.036,.205,.275),float3(.10,.51,.48),transmission)*(.89+.21*shoal+.63*slope.y);
  float highlight=saturate(dot(reflect(-v,n),_CoastSun));
  float sun=.19*pow(highlight,28)+(.38+1.35*resolve)*pow(highlight,96+360*resolve);
- float3 col=lerp(water,sky,fresnel)+_LightColor0.rgb*sun*.8;
- col=lerp(col,float3(.76,.86,.86),foam*.65);
+ float3 col=lerp(water*_CoastTint,sky,fresnel)+_LightColor0.rgb*sun*.8;
+ col=lerp(col,float3(.76,.86,.86)*_CoastTint,foam*.65);
  UNITY_APPLY_FOG(i.fogCoord,col);return float4(CoastGrade(col+CoastScatter(i.world-_WorldSpaceCameraPos)),1);
 }
 ENDCG

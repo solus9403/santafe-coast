@@ -54,12 +54,14 @@ float flank=smoothstep(.812,.855,x)*(1-smoothstep(.954,.985,x));
 flank*=smoothstep(.492,.525,y)*(1-smoothstep(1.169,1.19,y));
 flank*=smoothstep(-2.24,-2.14,z)*(1-smoothstep(1.94,2.06,z));
 // Preserve dark hardware and recessed seams without inheriting the source paint highlights.
-float handle=smoothstep(1.00,1.035,y)*(1-smoothstep(1.12,1.15,y));
-handle*=1-smoothstep(.13,.175,min(abs(z+.09),abs(z+1.28)));
+float handle=smoothstep(1.056,1.082,y)*(1-smoothstep(1.148,1.166,y));
+handle*=1-smoothstep(.13,.175,min(abs(z+.09),abs(z+1.08)));
 float skin=flank*(1-_Wheel)*_Apply;
 skin*=smoothstep(.045,.105,b)*(1-handle*(1-smoothstep(.15,.27,b)));
 float arch=1-smoothstep(.54,.77,abs(abs(z)-1.426));
 skin*=lerp(1,smoothstep(.10,.19,b),arch*(1-smoothstep(.75,.88,y)));
+float rearBand=smoothstep(-1.86,-1.64,z)*(1-smoothstep(-1.0,-.88,z))*flank;
+skin=max(skin,rearBand*smoothstep(.88,.96,y)*(1-handle)*_Apply*(1-_Wheel));
 mask=max(mask,skin);
 float lamp=step(z,-2.19)*step(.68,x)*step(.70,y)*step(y,1.26)*smoothstep(.057,.14,a.r-a.g);
 mask*=1-lamp;
@@ -67,20 +69,22 @@ float3 tint=_Tint.rgb*clamp(.967+.085*lightness,.945,1.035);
 o.Albedo=lerp(a,tint,mask);
 o.Metallic=lerp(mr.b*.82,(.28+.065*mr.b)*(1-.57*_Matte),mask);
 o.Smoothness=lerp(clamp(1-mr.g,.19,.91),saturate(.836-.39*_Matte-.058*mr.g),mask);
+float shoulder=skin*(1-handle)*smoothstep(.83,.94,y)*(1-smoothstep(-.96,-.65,z));
+o.Smoothness=lerp(o.Smoothness,.755-.32*_Matte,shoulder);
 float rubber=_Wheel*(1-smoothstep(.12,.28,b));
 o.Albedo=lerp(o.Albedo,a*float3(.66,.78,.89),glassZone);
 o.Metallic=lerp(lerp(o.Metallic,.24,glassZone),.015,rubber);
 o.Smoothness=lerp(lerp(o.Smoothness,.94,glassZone),.22,rubber);
 float3 n=UnpackNormal(tex2D(_Normal,uv));
 o.Normal=normalize(float3(n.xy*(1-.966*max(mask,glassZone)),max(.2,n.z)));
-o.Occlusion=lerp(.47,1,IN.visibility)*lerp(.71,1,smoothstep(.22,.82,y+_Wheel*.42));
-o.Emission=a*smoothstep(.78,.94,b)*.36*(1-mask);
+o.Occlusion=lerp(.47,1,lerp(IN.visibility,.97,shoulder*.82))*lerp(.71,1,smoothstep(.22,.82,y+_Wheel*.42));
+o.Emission=_CoastTint*a*smoothstep(.78,.94,b)*.36*(1-mask);
 o.Emission+=lamp*lerp(float3(.42,.005,.009),float3(1,.075,.055),_Brake);
 float3 ray=normalize(WorldReflectionVector(IN,o.Normal));
 float2 sphere=float2(.5-atan2(ray.z,ray.x)*.15915494,1-acos(clamp(ray.y,-1,1))*.31830989);
 half4 panorama=tex2Dlod(_Sky,float4(sphere,0,2.25+5*(1-o.Smoothness)));
 float3 environment=_Sky_HDR.x>0?DecodeHDR(panorama,_Sky_HDR):panorama.rgb;
-o.Emission+=min(environment,2.5)*(.028+.103*o.Smoothness+.06*pow(1-saturate(abs(dot(normalize(IN.viewDir),o.Normal))),5))*mask*o.Occlusion;
+o.Emission+=_CoastTint*min(environment,2.5)*(.028+.103*o.Smoothness+.06*pow(1-saturate(abs(dot(normalize(IN.viewDir),o.Normal))),5))*mask*o.Occlusion;
 if(_Wheel<.5){float seal=smoothstep(-.018,-.011,gap);o.Albedo=lerp(o.Albedo,float3(.022,.025,.029),seal);o.Metallic*=1-seal;o.Smoothness=lerp(o.Smoothness,.34,seal);o.Emission*=1-seal;}
 }
 ENDCG

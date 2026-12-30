@@ -66,7 +66,22 @@ def polish(v,ix):
         n[region]=unit(n*3+avg)[region]
     amount=np.where(panel[ids],.92,.36)*np.clip(((raw*n[ids]).sum(1)-.90)*14,0,1)
     amount[region[ids] & (np.abs(raw[:,0])>.73)]=.97
-    v[:,3:6]=unit(raw+(n[ids]-raw)*amount[:,None])
+    smooth=unit(raw+(n[ids]-raw)*amount[:,None])
+    # Fit a continuous flank normal under the handle and over the rear flare.
+    # Fade before the crease, recessed hardware, wheel lip and sill.
+    xx,yy,zz=v[:,:3].T
+    def ramp(a,b,t):
+        u=np.clip((t-a)/(b-a),0,1)
+        return u*u*(3-2*u)
+    band=ramp(-2.18,-1.92,zz)*ramp(-.35,-.78,zz)*ramp(.52,.72,yy)*ramp(1.21,1.14,yy)
+    handle=ramp(.18,.134,np.abs(zz+1.08))*ramp(.062,.034,np.abs(yy-1.116))
+    band*=ramp(.805,.865,abs(xx))*ramp(.25,.66,abs(smooth[:,0]))*(1-handle)
+    # Ease the scan depression into the shoulder without relocating the handle.
+    shoulder=.911-.034*ramp(.90,1.135,yy)+.011*ramp(-1.47,-.94,zz)
+    v[:,0]+=np.sign(xx)*np.clip(shoulder-abs(xx),-.013,.013)*band*ramp(.865,.95,yy)
+    crown=np.exp(-((zz+1.426)/.56)**4)
+    target=unit(np.stack([np.sign(xx),.04+.19*(yy-.84)+.14*crown*ramp(.83,1.03,yy),.045*(zz+1.426)*crown],axis=1))
+    v[:,3:6]=unit(smooth+(target-smooth)*(.94*band[:,None]))
 
 before = after = 0
 with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
@@ -74,11 +89,14 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
         n, t = struct.unpack('<ii', src.read(8))
         v = np.fromfile(src, '<f4', 8*n).reshape(n,8)
         ix = np.fromfile(src, '<u4', 3*t)
+        # Thin concentric tyre decoration intersected the simplified sidewall.
+        if key.endswith(b'_tyreline\n'):
+            continue
         before += t
         if t > 96:
             out = np.empty_like(ix)
             body=key in (b"door_shadow\n",b"shell_shadow\n")
-            ratio = .63 if body else .09 if key.startswith(b'wheel') else .54 if b"cockpit" in key else .48 if b"shadow" in key else .2
+            ratio = .63 if body else .22 if b'tyrewall' in key else .09 if key.startswith(b'wheel') else .54 if b"cockpit" in key else .48 if b"shadow" in key else .2
             count = mo.simplify(out,ix,v[:,:3].copy(),target_index_count=3*max(48,int(t*ratio)),target_error=.001 if body else .004,
                                 options=mo.SIMPLIFY_LOCK_BORDER if key in (b'door_shadow\n',b'shell_shadow\n') else 0)
             if count:
@@ -92,7 +110,20 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
     offsets=np.cumsum([0]+[len(v) for v,_ in panels])
     polish(combined,np.concatenate([ix+offset for (_,ix),offset in zip(panels,offsets)]))
     for (v,_),start in zip(panels,offsets):
-        v[:,3:6]=combined[start:start+len(v),3:6]
+        v[:,:6]=combined[start:start+len(v),:6]
+    # Dark inner arch and backing plate sit outside the swept tyre volume.
+    for side in (-1,1):
+        for axle in (-1.426,1.426):
+            verts,faces=[],[]
+            for j,theta in enumerate(np.linspace(-.45,np.pi+.45,49)):
+                sy,cz=np.sin(theta),np.cos(theta)
+                for x,r in ((.50,0),(.50,.445),(.866,.445)):
+                    verts.append([x*side,.38+r*sy,axle+r*cz,side if x==.50 else 0,-sy,-cz,x,theta])
+                if j:
+                    k=3*j
+                    faces.extend([[k-3,k-2,k+1],[k-2,k-1,k+1],[k+1,k-1,k+2]])
+            tri=np.asarray(faces,dtype='<u4')
+            parts.append((b'shell_dark\n',np.asarray(verts,dtype='<f4'),np.concatenate([tri,tri[:,::-1]]).ravel()))
     visibility = bake_occlusion(parts)
     # Reuse the full-detail AO bake on a separate view through closed glass.
     extra=[]
