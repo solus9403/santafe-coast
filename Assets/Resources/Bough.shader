@@ -1,7 +1,7 @@
 Shader "Coast/Bough" {
 SubShader { Tags { "RenderType"="Opaque" } Cull Off
 CGPROGRAM
-#pragma surface surf Leaf addshadow noforwardadd
+#pragma surface surf Leaf addshadow noforwardadd finalcolor:finishCoast
 #pragma target 3.0
 #include "CoastNoise.cginc"
 struct Input{float4 color:COLOR;float3 worldPos;float facing:VFACE;};
@@ -12,6 +12,10 @@ half4 LightingLeaf(SurfaceOutput s,half3 L,half3 V,half atten){
  half forward=pow(saturate(dot(-L,V)),4);
  half trans=s.Gloss*saturate(-nl+.15)*(.26+.86*forward);
  return half4(s.Albedo*_LightColor0.rgb*atten*(wrap+half3(.89,1.22,.54)*trans),1);
+}
+#include "CoastLight.cginc"
+void finishCoast(Input i, SurfaceOutput o,inout fixed4 col){
+ col.rgb=CoastGrade(col.rgb+CoastScatter(i.worldPos-_WorldSpaceCameraPos));
 }
 void surf(Input i,inout SurfaceOutput o){
  float leaf=smoothstep(.005,.054,i.color.g-i.color.r);

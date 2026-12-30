@@ -58,6 +58,20 @@ with open(sys.argv[1], 'rb') as src, open(sys.argv[2], 'wb') as dst:
         parts.append((key,v,ix))
         after += ix.size//3
     visibility = bake_occlusion(parts)
+    # Reuse the full-detail AO bake on a separate view through closed glass.
+    extra=[]
+    offset=0
+    for key,v,ix in parts:
+        if key==b'cabin_cockpit\n':
+            out=np.empty_like(ix)
+            count=mo.simplify(out,ix,v[:,:3].copy(),target_index_count=3*24000,target_error=.012)
+            assert count>0 and count%3==0
+            used,remap=np.unique(out[:count],return_inverse=True)
+            extra.append((b'glimpse_cockpit\n',v[used],remap.astype('<u4')))
+            visibility=np.concatenate([visibility,visibility[offset+used]])
+            print("Cockpit behind glass",count//3,"faces, seated",ix.size//3)
+        offset+=len(v)
+    parts.extend(extra)
     dst.write(b'AO01')
     offset = 0
     for key,v,ix in parts:

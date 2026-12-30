@@ -8,12 +8,16 @@ _Perforated("Ventilation",Float)=0
 SubShader {
 Tags {"RenderType"="Opaque"}
 CGPROGRAM
-#pragma surface surf Standard fullforwardshadows vertex:vert
+#pragma surface surf Standard fullforwardshadows vertex:vert finalcolor:finishCoast noforwardadd
 #pragma target 3.0
 sampler2D _BumpMap;
 float4 _Color;float _Perforated;
 struct Input {float2 uv_MainTex;float3 local;float visibility;float3 viewDir;};
 void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.local=v.vertex.xyz;o.visibility=v.color.a;}
+#include "CoastLight.cginc"
+void finishCoast(Input i, SurfaceOutputStandard o,inout fixed4 col){
+ col.rgb=CoastGrade(col.rgb);
+}
 void surf(Input i,inout SurfaceOutputStandard o){
  float2 u=i.uv_MainTex;
  float3 n=UnpackNormal(tex2D(_BumpMap,u));

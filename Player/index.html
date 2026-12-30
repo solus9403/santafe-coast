@@ -12,9 +12,23 @@ select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px
 #sensitivity{width:100%;margin:10px 0 12px;accent-color:#acedd2}
 #gain{color:#acedd2;font-variant-numeric:tabular-nums}
 #lookSettings button{white-space:nowrap}#lockHint{font-size:12px;color:#ccd8dc}
+#hud{position:absolute;inset:0;pointer-events:none;font-size:clamp(11px,1.1vw,15px)}
+#hud button{pointer-events:auto}
+#hud .paint,#hud .views,#hud output,#hud .enter{position:absolute;background:#091419d9;border:1px solid #ffffff30;border-radius:10px;padding:10px 14px}
+#hud .paint{top:3%;left:2%}
+#hud .swatches{display:flex;gap:5px;margin-top:7px}
+#hud .swatches button{width:clamp(14px,2vw,30px);height:clamp(12px,1.65vw,24px);border-radius:4px;border:1px solid #ffffff40}
+#hud .swatches [aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+#hud .views{top:3%;right:2%}
+#hud .views button{padding:2px 6px}
+#hud .views [aria-pressed=true]{color:#acedd2}
+#hud output{bottom:4%;right:3%;font-size:1.2em;font-variant-numeric:tabular-nums}
+#hud .enter{bottom:5%;left:50%;transform:translateX(-50%)}
+@media(max-width:640px){#hud .views{top:auto;bottom:4%;left:2%;right:auto}#hud .paint,#hud .views{padding:5px 7px}}
 </style>
 <main><header><div><b>SANTA FE COAST</b>　<small>비공식 주행 시뮬레이터</small></div><nav><select id="quality" aria-label="렌더링 해상도"><option value="1920">1080p</option><option value="1600">900p</option><option value="1280">720p</option><option value="960">540p</option></select><a href="https://github.com/solus9403/santafe-coast" target="_blank" rel="noopener">GitHub ↗</a><button id="full">전체 화면 ⛶</button></nav></header>
 <section id="stage"><canvas id="unity-canvas" width="1920" height="1080" tabindex="0" aria-label="해안도로 운전 시뮬레이터"></canvas>
+<div id="hud" hidden><div class="paint"><span></span><div class="swatches"></div></div><div class="views"></div><output hidden></output></div>
 <div id="splash"><h1>해안도로 드라이브</h1><div id="msg" role="status">시작하면 포인터가 숨겨집니다. Tab으로 해제하고 감도를 조절하세요.</div><button id="start">시작하기　▶</button><progress hidden max="1"></progress></div>
 <aside id="lookSettings" hidden>
 <div><label for="sensitivity">마우스 감도　<output id="gain"></output></label><button id="resetLook">기본값</button></div>
@@ -22,4 +36,4 @@ select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px
 <div><span id="lockHint">Tab 또는 화면 클릭으로 다시 고정</span><button hidden id="edgeMode">가장자리 회전</button><button id="capture">시점 조작 재개</button></div>
 </aside></section>
 <footer><span><kbd>W A S D</kbd> 걷기 · 운전</span><span><kbd>E</kbd> 운전석 승하차</span><span><kbd>마우스 이동</kbd> 둘러보기</span><span><kbd>Tab</kbd> 포인터 해제 · 감도 설정</span><span><kbd>C</kbd> 시점 전환</span><span><kbd>Space</kbd> 제동</span><span><kbd>R</kbd> 초기화</span><a href="credits.txt" target="_blank">제작 정보</a></footer></main>
-<script src="pointer.js?v=116"></script><script src="manifest.js?v=116"></script><script src="start.js?v=116"></script></html>
+<script src="pointer.js?v=121"></script><script src="manifest.js?v=121"></script><script src="hud.js?v=121"></script><script src="start.js?v=121"></script></html>

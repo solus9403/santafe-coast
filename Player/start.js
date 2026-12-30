@@ -25,7 +25,9 @@ start.onclick=async()=>{
  const ready=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error('화면 준비가 지연됩니다. 다른 3D 탭을 닫고 다시 시도하세요.')),120000);
   window.addEventListener('coast-stage',({detail})=>{
+   if(detail.startsWith('hud ')){updateHUD(detail);return}
    console.info('Coast',detail);
+   if(detail.startsWith('close '))document.querySelector('header small').textContent=detail;
    if(detail==='ready'){clearTimeout(timer);resolve()}
    if(stages[detail]){bar.value=.86+.02*Object.keys(stages).indexOf(detail);msg.textContent=stages[detail]+' 준비 중…'}
    if(location.search.includes('test=drive')){
@@ -52,7 +54,7 @@ start.onclick=async()=>{
  quality.addEventListener('change',resizePlayer);
  resizePlayer();
  const caption=document.querySelector('header small');
- if(new URLSearchParams(location.search).get('test')!=='drive'){
+ if(!['drive','close'].includes(new URLSearchParams(location.search).get('test'))){
   let previous=performance.now(),frames=0;
   function measure(now){
    frames++;

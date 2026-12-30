@@ -12,6 +12,7 @@ Shader "Coast/Panorama" {
    #pragma vertex vert
    #pragma fragment frag
    #include "UnityCG.cginc"
+#include "CoastLight.cginc"
    sampler2D _MainTex;
    half4 _MainTex_HDR;
    half _Exposure;
@@ -30,7 +31,7 @@ Shader "Coast/Panorama" {
     dx.x-=round(dx.x);
     dy.x-=round(dy.x);
     half4 raw=tex2Dgrad(_MainTex,uv,dx,dy);
-    return half4(DecodeHDR(raw,_MainTex_HDR)*_Exposure,1);
+    return half4(CoastGrade(DecodeHDR(raw,_MainTex_HDR)*_Exposure+CoastScatter(d*220)),1);
    }
    ENDCG
   }

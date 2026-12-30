@@ -24,6 +24,16 @@ public sealed class CoastMirror : MonoBehaviour {
  void LateUpdate(){
   if(!source||!source.enabled||!source.gameObject.activeInHierarchy)return;
   var eye=source.transform;
+  // No nearby sea can be seen when the entire horizontal frustum faces
+  // inland from road level. The central ridge hides the opposite shore.
+  if(lightweight&&eye.position.y<2.5f){
+   Vector3 inland=new Vector3(106-eye.position.x,0,-eye.position.z).normalized;
+   float halfWidth=source.aspect*Mathf.Tan(source.fieldOfView*Mathf.Deg2Rad*.5f);
+   float minInland=Vector3.Dot(eye.forward,inland)
+    -halfWidth*Mathf.Abs(Vector3.Dot(eye.right,inland))
+    -halfWidth/source.aspect*Mathf.Abs(Vector3.Dot(eye.up,inland));
+   if(captured&&minInland>.18f)return;
+  }
   float angle=Quaternion.Angle(eye.rotation,previousRotation);
   if(captured&&angle<9&&Time.unscaledTime<next)return;
   if(captured&&angle<.05f&&(eye.position-previousPosition).sqrMagnitude<.0001f

@@ -6,7 +6,7 @@ _BumpMap("Stone",2D)="bump"{}
 SubShader {
 Tags {"RenderType"="Opaque"}
 CGPROGRAM
-#pragma surface surf Standard fullforwardshadows
+#pragma surface surf Standard fullforwardshadows finalcolor:finishCoast noforwardadd
 #pragma target 3.0
 #include "CoastNoise.cginc"
 sampler2D _MainTex,_BumpMap;
@@ -18,6 +18,10 @@ float footprint(float2 p,float2 extent,float softness){
  return 1-smoothstep(-softness,softness,d);
 }
 struct Input { float2 uv_MainTex; float3 worldPos; };
+#include "CoastLight.cginc"
+void finishCoast(Input i, SurfaceOutputStandard o,inout fixed4 col){
+ col.rgb=CoastGrade(col.rgb+CoastScatter(i.worldPos-_WorldSpaceCameraPos));
+}
 void surf(Input i,inout SurfaceOutputStandard o){
  float2 uv=i.uv_MainTex;
  float3 base=tex2D(_MainTex,uv).rgb;

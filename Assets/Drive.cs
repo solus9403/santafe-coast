@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections;
 public class Drive:MonoBehaviour{
  public Shader shader,sky;
+ Renderer dashFull,dashGlass;
  Camera cam;Transform car;Dictionary<string,Transform> groups=new();Dictionary<string,Material> mats=new();
  string[] hex="c2ac88 f9f8f4 b8bec4 53575d 17191c 776c62 777f70 e8e6df 494c52 514f4b".Split(' ');
  string[] names="Baja Sand|Creamy White Pearl|Quantum Silver Pearl|Ecotronic Gray Pearl|Abyss Black Pearl|Mudstone Gray Metallic|Agave Green Metallic|Creamy White Matte|Ecotronic Gray Matte|Meshy Original".Split('|');
@@ -63,7 +64,7 @@ public class Drive:MonoBehaviour{
  float Hill(float a,float r){
  float d=Mathf.Max(0,102-r);return -.06f+Mathf.SmoothStep(0,1,d/18)*(.45f*d+4)*(Fbm(r*Mathf.Cos(a)*.063f,r*Mathf.Sin(a)*.063f)+.14f);}
  void Coast(){
- var grass=M("cliffgrass","d1cda0");grass.mainTexture=Resources.Load<Texture2D>("grass");Grain(grass,"pavementN",1,.44f);
+ var grass=M("cliffgrass","d1cda0");if(web)grass.shader=Resources.Load<Shader>("CoastTerrain");grass.mainTexture=Resources.Load<Texture2D>("grass");Grain(grass,"pavementN",1,.44f);
  var stone=M("rock","a49a86");stone.mainTexture=Resources.Load<Texture2D>("pavement");Grain(stone,"pavementN",1,.83f);
  for(int l=0;l<3;l++){
  int layer=l;var mountain=new Material(Resources.Load<Shader>("Ridge"));mountain.mainTexture=Resources.Load<Texture2D>("grass");
@@ -74,7 +75,8 @@ public class Drive:MonoBehaviour{
  return Polar(a,rad,-9+envelope*(-6+layer*12+Mathf.Pow(h,1.65f)*54+Mathf.Sin(a*5+layer)*9));},mountain,.023f);}
  for(int sector=0;sector<16;sector++){
  int s=sector;
- Surface("Bluff",56,80,(i,j)=>{float a=tau*(s+i/80f)/16,r=1+101*Mathf.Sqrt(j/56f);return Polar(a,r,Hill(a,r));},grass,.12f);
+ int radial=web?32:56,around=web?52:80;
+ Surface("Bluff",radial,around,(i,j)=>{float a=tau*(s+(float)i/around)/16,r=1+101*Mathf.Sqrt((float)j/radial);return Polar(a,r,Hill(a,r));},grass,.12f);
  Surface("Breakwater",16,96,(i,j)=>{float a=tau*(s+i/96f)/16,r=114.28f+j*.72f;return Polar(a,r,-.085f-j*.16f+.73f*Mathf.Sin(j*.18f)*Fbm(92*Mathf.Cos(a)+j*.2f,92*Mathf.Sin(a)));},stone,.39f);
  Surface("Folded steel",10,64,(i,j)=>{float a=tau*(s+i/64f)/16;return Polar(a,114+.052f*Mathf.Cos(j*1.257f),.415f+j*.031f);},M("91989d"),1,false);
  }
@@ -158,7 +160,7 @@ public class Drive:MonoBehaviour{
  #endif
  bool web=>Application.platform==RuntimePlatform.WebGLPlayer;
  IEnumerator Start(){
- Application.runInBackground=false;Application.targetFrameRate=60;
+ Application.runInBackground=false;Application.targetFrameRate=web?-1:60;
  #if UNITY_WEBGL && !UNITY_EDITOR
  WebGLInput.captureAllKeyboardInput=false;
  #else
@@ -172,9 +174,9 @@ public class Drive:MonoBehaviour{
  RenderSettings.fog=true;RenderSettings.fogColor=C("c3d5df");RenderSettings.fogDensity=.00425f;
  QualitySettings.shadowDistance=52;QualitySettings.shadowCascades=4;QualitySettings.shadowResolution=ShadowResolution.High;
  QualitySettings.anisotropicFiltering=web?AnisotropicFiltering.Enable:AnisotropicFiltering.ForceEnable;QualitySettings.antiAliasing=Application.platform==RuntimePlatform.WebGLPlayer?2:4;
- if(web){QualitySettings.shadows=ShadowQuality.All;QualitySettings.shadowDistance=34;QualitySettings.shadowCascades=0;QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.antiAliasing=0;cam.allowHDR=false;cam.allowMSAA=false;cam.enabled=false;}
+ if(web){QualitySettings.pixelLightCount=1;sun.shadows=LightShadows.None;QualitySettings.shadows=ShadowQuality.Disable;QualitySettings.shadowDistance=34;QualitySettings.shadowCascades=0;QualitySettings.shadowResolution=ShadowResolution.Medium;QualitySettings.antiAliasing=0;cam.allowHDR=false;cam.allowMSAA=false;cam.enabled=false;}
  sun.shadowNormalBias=.21f;sun.shadowBias=.075f;sun.shadowStrength=.69f;
- foreach(string k in new[]{"ShadowColor","ShadowN","hideN","pavement","pavementN"}){var tex=Resources.Load<Texture2D>(k);tex.anisoLevel=web?2:8;tex.filterMode=FilterMode.Trilinear;}
+ foreach(string k in new[]{"ShadowColor","ShadowN","CockpitColor","CockpitN","hideN","pavement","pavementN"}){var tex=Resources.Load<Texture2D>(k);tex.anisoLevel=web?(k.EndsWith("Color")?4:2):8;if(k.EndsWith("Color"))tex.mipMapBias=-.32f;tex.filterMode=FilterMode.Trilinear;}
  car=new GameObject("MX5 FL").transform;
  var keys="paint trim dark silver light red glass tire leather moss cyan screen".Split(' ');var colors="777f70 242629 101115 bfc4c8 efffff ff2535 253343 18191b 353237 c2c2ac 53eee0 151b29".Split(' ');
  for(int i=0;i<keys.Length;i++){var m=M(keys[i],colors[i],i==6?.94f:i==3?.82f:.29f);if(i==3||i==6)m.SetFloat("_Metallic",.52f);if(i==4||i==5||i==10){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",m.color);}}
@@ -187,6 +189,11 @@ public class Drive:MonoBehaviour{
  foreach(string key in new[]{"shadow","rubber"}){
  var m=mats[key]=new Material(Resources.Load<Shader>("Shadowline"));
  m.SetTexture("_Sky",Resources.Load<Texture2D>("sky"));m.SetFloat("_Wheel",key=="rubber"?1:0);m.mainTexture=Resources.Load<Texture2D>("ShadowColor");m.SetTexture("_MR",Resources.Load<Texture2D>("ShadowMR"));m.SetTexture("_Normal",Resources.Load<Texture2D>("ShadowN"));}
+ var solid=mats["solid"]=new Material(M("shadow"));
+ solid.EnableKeyword("COAST_SOLID");
+ solid.renderQueue=1990;
+ // Body skins are single-sided except along windows and at exposed door seams.
+ solid.SetFloat("_FaceCull",(float)UnityEngine.Rendering.CullMode.Back);
  var dash=mats["cockpit"]=new Material(Resources.Load<Shader>("Cockpit"));
  dash.mainTexture=Resources.Load<Texture2D>("CockpitColor");
  dash.SetTexture("_MR",Resources.Load<Texture2D>("CockpitMR"));
@@ -230,16 +237,32 @@ public class Drive:MonoBehaviour{
  var panes=new GameObject("Laminated glass");panes.transform.SetParent(groups[panel],false);
  var paneMesh=mf.sharedMesh;
  if(web){
- var verts=paneMesh.vertices;var indices=paneMesh.triangles;var keep=new List<int>();
+ var verts=paneMesh.vertices;var indices=paneMesh.triangles;var keep=new List<int>();var metal=new List<int>();
  for(int k=0;k<indices.Length;k+=3){
  float a=verts[indices[k]].y,b=verts[indices[k+1]].y,c=verts[indices[k+2]].y;
- if((a<1.18f&&b<1.18f&&c<1.18f)||(a>1.65f&&b>1.65f&&c>1.65f))continue;
+ if(a<1.18f&&b<1.18f&&c<1.18f){metal.Add(indices[k]);metal.Add(indices[k+1]);metal.Add(indices[k+2]);continue;}
  keep.Add(indices[k]);keep.Add(indices[k+1]);keep.Add(indices[k+2]);}
- paneMesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};paneMesh.vertices=verts;paneMesh.SetTriangles(keep,0);}
+ paneMesh.subMeshCount=2;paneMesh.SetTriangles(metal,0);paneMesh.SetTriangles(keep,1);
+ mf.GetComponent<Renderer>().sharedMaterials=new[]{solid,M("shadow")};
+ paneMesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};paneMesh.vertices=verts;
+ var glazing=new List<int>(keep.Count);
+ for(int i=0;i<keep.Count;i+=3){
+ int a=keep[i],b=keep[i+1],c=keep[i+2];
+ if(verts[a].y>1.65f&&verts[b].y>1.65f&&verts[c].y>1.65f)continue;
+ glazing.Add(a);glazing.Add(b);glazing.Add(c);
+ }
+ paneMesh.SetTriangles(glazing,0);}
  panes.AddComponent<MeshFilter>().sharedMesh=paneMesh;
  var glass=panes.AddComponent<MeshRenderer>();glass.sharedMaterial=new Material(Resources.Load<Shader>("Windows"));glass.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
  }
  cam.nearClipPlane=.035f;
+ Shader.SetGlobalVector("_CoastSun",-sun.transform.forward);
+ if(groups.TryGetValue("glimpse",out var glimpse)){
+ dashGlass=glimpse.GetComponentInChildren<Renderer>();
+ foreach(var rd in groups["cabin"].GetComponentsInChildren<Renderer>())
+ if(rd.sharedMaterial==dash)dashFull=rd;
+ dashGlass.enabled=false;
+ }
  var lining=Shape(Vector3.zero,V(1.24f,.029f,2.29f),"leather");lining.transform.SetParent(car,false);lining.transform.localPosition=V(0,1.667f,-.963f);
  CoastStage("terrain");yield return null;Random.InitState(8);Coast();
  var water=new Material(Resources.Load<Shader>("Swell"));
@@ -265,7 +288,7 @@ public class Drive:MonoBehaviour{
  foreach(var part in groups)if(part.Key!="shell"&&part.Key!="door")
  foreach(var renderer in part.Value.GetComponentsInChildren<Renderer>(true))
  renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
- var distances=new float[32];distances[12]=95;distances[9]=95;distances[10]=155;
+ var distances=new float[32];distances[12]=95;distances[9]=76;distances[10]=112;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
  if(obj.name=="Granite")obj.layer=9;
  if(obj.name=="Shoreline"||obj.name=="Bluff"||obj.name=="Breakwater")
@@ -285,6 +308,8 @@ public class Drive:MonoBehaviour{
  if(Application.absoluteURL.Contains("test=paint-open"))hinge.localRotation=Quaternion.Euler(0,48,0);
  walker=V(-3.65f,0,.25f);look=90;pitch=13;paint=1;freeLook=false;
  }
+
+ if(web&&Application.absoluteURL.Contains("test=close"))StartCoroutine(CloseCheck());
  if(web&&Application.absoluteURL.Contains("test=drive"))StartCoroutine(RoadCheck());
  if(System.Environment.GetEnvironmentVariable("COAST_TEST")=="1"){
  long env=0,vehicle=0;foreach(var obj in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)){
@@ -388,6 +413,28 @@ public class Drive:MonoBehaviour{
  yield return new WaitForSeconds(.7f);angle=280;yield return new WaitForSeconds(.7f);Shot("Side");yield return new WaitForSeconds(.8f);
  auto=false;v=0;mode=2;yield return new WaitForSeconds(.4f);EnterExit();yield return new WaitForSeconds(1.18f);Shot("Exit");yield return new WaitUntil(()=>!moving);yield return new WaitForSeconds(.5f);Shot("Out");yield return new WaitForSeconds(.6f);Debug.Assert(mode==3&&Near());Debug.Log("Walk test finished "+car.position);Application.Quit();}
  void Shot(string n)=>ScreenCapture.CaptureScreenshot(Path.GetFullPath(Application.dataPath+"/../../../"+n+"10.png"));
+ // Measure real Unity frames over the same stationary and walking views.
+ IEnumerator CloseCheck(){
+ walker=V(-3.65f,0,.25f);look=90;pitch=13;
+ yield return new WaitForSecondsRealtime(3);
+ string report="";
+ for(int pass=0;pass<2;pass++){
+ double start=Time.realtimeSinceStartupAsDouble;
+ int first=Time.frameCount;
+ while(Time.realtimeSinceStartupAsDouble-start<5){
+ float t=(float)(Time.realtimeSinceStartupAsDouble-start);
+ if(pass==1){
+ float phase=2*Mathf.PI*t/5;
+ walker=V(-3.65f+1.3f*Mathf.Pow(Mathf.Sin(phase),2),0,.25f+2.5f*Mathf.Sin(phase));
+ look=90+Mathf.Atan2(walker.z-.25f,-walker.x)*Mathf.Rad2Deg;
+ }
+ yield return null;
+ }
+ var fps=(Time.frameCount-first)/(Time.realtimeSinceStartupAsDouble-start);
+ report+=(pass==0?"still ":" / moving ")+fps.ToString("F1");
+ CoastStage("close "+report+" FPS "+Screen.width+"x"+Screen.height);
+ }
+ }
  IEnumerator RoadCheck(){
  yield return new WaitForSeconds(.7f);
  for(int i=0;i<60;i++)Walk(V(0,0,-.055f));
@@ -411,6 +458,12 @@ public class Drive:MonoBehaviour{
  float mx=freeLook?Input.GetAxisRaw("Mouse X")*3.4f*sensitivity:0;
  float my=freeLook?Input.GetAxisRaw("Mouse Y")*3.4f*sensitivity:0;
  #endif
+ if(dashFull){
+ // Switch before the door opens. Hysteresis avoids oscillation at the boundary.
+ bool detail=moving||mode==2||hinge.localRotation.w<.9999f||
+ (mode==3&&(walker-car.position).sqrMagnitude<(dashFull.enabled?4.84f:4f));
+ if(dashFull.enabled!=detail){dashFull.enabled=detail;dashGlass.enabled=!detail;}
+ }
  if(moving)return;
  float dt=Time.deltaTime;
  if(probe!=null&&(probe.transform.position-car.position).sqrMagnitude>225 && probe.IsFinishedRendering(capture)){
@@ -418,7 +471,7 @@ public class Drive:MonoBehaviour{
  bool braking=demoStop||Input.GetKey(KeyCode.Space)||(v>0&&(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)));
  M("marker").SetColor("_EmissionColor",C("940611")*.9f);
  M("lens").SetColor("_EmissionColor",C("670008")*.47f);
- M("shadow").SetFloat("_Brake",braking?1:0);
+ M("shadow").SetFloat("_Brake",braking?1:0);M("solid").SetFloat("_Brake",braking?1:0);
  M("stop").SetColor("_EmissionColor",braking?C("ff2424"):Color.black);
  if(!web&&Input.GetKeyDown(KeyCode.Escape))Application.Quit();
  if(Input.GetKeyDown(KeyCode.E)){EnterExit();if(moving)return;}
@@ -432,6 +485,7 @@ public class Drive:MonoBehaviour{
  for(int i=0;i<9;i++)if(Input.GetKeyDown((KeyCode)(49+i)))paint=i;
  if(Input.GetKeyDown(KeyCode.Alpha0))paint=9;
  M("shadow").SetColor("_Tint",C(hex[paint]));M("shadow").SetFloat("_Apply",paint==9?0:1);M("shadow").SetFloat("_Matte",paint==7||paint==8?1:0);
+ M("solid").SetColor("_Tint",C(hex[paint]));M("solid").SetFloat("_Apply",paint==9?0:1);M("solid").SetFloat("_Matte",paint==7||paint==8?1:0);
  M("paint").color=C(hex[paint]);M("paint").SetFloat("_Glossiness",paint>6?.29f:.85f);M("paint").SetFloat("_Metallic",paint>6?.14f:.32f);
  float throttle=(Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)||auto?1:0)-(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)?1:0);
  float steer=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
@@ -480,7 +534,21 @@ public class Drive:MonoBehaviour{
  else if(mode==2){cam.transform.position=car.TransformPoint(V(-.41f,1.415f,-.292f));cam.transform.rotation=car.rotation*Quaternion.Euler(nod,head+4,0);}
  else{cam.transform.position=car.TransformPoint(mode==1?V(0,.89f,0)+Quaternion.Euler(chasePitch,chaseYaw,0)*V(0,2.39f,-7.6f):Vector3.up*.9f+Quaternion.Euler(-height,angle,0)*Vector3.forward*zoom);cam.transform.LookAt(car.TransformPoint(mode==1?V(0,.83f,3):V(0,.89f,0)));}
  }
- void OnGUI(){if(!ready)return;
+ int lastHUD=-1;
+ public void ActionFromWeb(int action){
+ if(!ready||moving)return;
+ if(action>=0&&action<10)paint=action;
+ if(action>=10&&action<=12&&mode!=3)mode=action-10;
+ if(action==13)EnterExit();
+ }
+ void LateUpdate(){
+ if(!web||!ready)return;
+ int state=moving?-2:paint+10*mode+(mode==3&&Near()?100:0)+1000*Mathf.RoundToInt(v*3.6f);
+ if(lastHUD==state)return;
+ lastHUD=state;
+ CoastStage(moving?"hud hide":"hud "+paint+" "+mode+" "+(Near()?1:0)+" "+Mathf.RoundToInt(v*3.6f));
+ }
+ void OnGUI(){if(!ready||web&&!moving)return;
  if(moving){if(shade>0)GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(0,0,0,shade),0,0);return;}
  GUI.matrix=Matrix4x4.Scale(V(Screen.width/1280f,Screen.height/720f,1));
  if(!web&&!freeLook){

@@ -12,6 +12,7 @@ CGPROGRAM
 #pragma fragment frag
 #pragma multi_compile_fog
 #include "UnityCG.cginc"
+#include "CoastLight.cginc"
 #include "Lighting.cginc"
 #include "CoastNoise.cginc"
 sampler2D _Reflection,_Ripple;
@@ -43,7 +44,7 @@ float4 frag(v2f i):SV_Target{
  float sun=pow(saturate(dot(reflect(-v,n),normalize(_WorldSpaceLightPos0.xyz))),180);
  float3 col=lerp(water,sky,fresnel)+_LightColor0.rgb*sun*.8;
  col=lerp(col,float3(.76,.86,.86),foam*.65);
- UNITY_APPLY_FOG(i.fogCoord,col);return float4(col,1);
+ UNITY_APPLY_FOG(i.fogCoord,col);return float4(CoastGrade(col+CoastScatter(i.world-_WorldSpaceCameraPos)),1);
 }
 ENDCG
 }
