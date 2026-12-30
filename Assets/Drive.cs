@@ -129,6 +129,23 @@ public class Drive:MonoBehaviour{
  foreach(var kv in batches){var g=new GameObject(kv.Key.name);g.transform.SetParent(parent,false);var m=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};m.CombineMeshes(kv.Value.ToArray(),true,false);g.AddComponent<MeshFilter>().sharedMesh=m;g.AddComponent<MeshRenderer>().sharedMaterial=kv.Key;
  foreach(var ci in kv.Value)Destroy(ci.mesh);}
  }}
+ // Batch by material within short arcs so the camera can still cull distant road furniture.
+ void BatchRoad(List<GameObject> pieces){
+ var batches=new Dictionary<Material,List<CombineInstance>>();
+ foreach(var g in pieces){
+ var material=g.GetComponent<MeshRenderer>().sharedMaterial;
+ if(!batches.TryGetValue(material,out var batch))batches[material]=batch=new List<CombineInstance>();
+ batch.Add(new CombineInstance{mesh=g.GetComponent<MeshFilter>().sharedMesh,transform=g.transform.localToWorldMatrix});
+ g.SetActive(false);Destroy(g);
+ }
+ foreach(var batch in batches){
+ var g=new GameObject("Road markings");g.layer=9;
+ var mesh=new Mesh();mesh.CombineMeshes(batch.Value.ToArray(),true,true);
+ mesh.UploadMeshData(true);g.AddComponent<MeshFilter>().sharedMesh=mesh;
+ g.AddComponent<MeshRenderer>().sharedMaterial=batch.Key;
+ }
+ pieces.Clear();
+ }
  bool ready;
  #if UNITY_WEBGL && !UNITY_EDITOR
  [System.Runtime.InteropServices.DllImport("__Internal")]static extern void CoastStage(string p);
@@ -137,7 +154,7 @@ public class Drive:MonoBehaviour{
  #endif
  bool web=>Application.platform==RuntimePlatform.WebGLPlayer;
  IEnumerator Start(){
- Application.runInBackground=true;Application.targetFrameRate=60;
+ Application.runInBackground=false;Application.targetFrameRate=60;
  #if UNITY_WEBGL && !UNITY_EDITOR
  WebGLInput.captureAllKeyboardInput=true;
  #endif
@@ -211,19 +228,24 @@ public class Drive:MonoBehaviour{
  CoastStage("terrain");yield return null;Random.InitState(8);Coast();
  var water=new Material(Resources.Load<Shader>("Swell"));
  int seaGrid=web?72:400;float stride=840f/seaGrid;Surface("Water",seaGrid,seaGrid,(i,j)=>V(106-420+j*stride,-1.02f,420-i*stride),water,.08f);
+ var pieces=new List<GameObject>();
+ void Piece(Vector3 p,Vector3 scale,string color,float angle){
+ var part=Shape(p,scale,color,angle);if(web)pieces.Add(part);
+ }
  CoastStage("road");yield return null;for(int i=0;i<240;i++){
  float a=i*1.5f;var q=Quaternion.Euler(0,a,0);Vector3 p=V(106,0,0),u=q*Vector3.left;
  
- foreach(float j in new[]{103,108,113})if(j!=108||i%3!=0)Shape(p+u*j+Vector3.up*.029f,V(.13f,.007f,2.99f),j==108?"ffbf30":"f5f2dd",a);
- Shape(p+u*114.1f+Vector3.up*.34f,V(.12f,.76f,.105f),"808586",a);
- if(i%4==0){Shape(p+u*114.08f+Vector3.up*.819f,V(.07f,.227f,.075f),"b7b9b4",a);Shape(p+u*114.08f+Vector3.up*.912f,V(.083f,.067f,.085f),"e39e36",a);}
+ foreach(float j in new[]{103,108,113})if(j!=108||i%3!=0)Piece(p+u*j+Vector3.up*.029f,V(.13f,.007f,2.99f),j==108?"ffbf30":"f5f2dd",a);
+ Piece(p+u*114.1f+Vector3.up*.34f,V(.12f,.76f,.105f),"808586",a);
+ if(i%4==0){Piece(p+u*114.08f+Vector3.up*.819f,V(.07f,.227f,.075f),"b7b9b4",a);Piece(p+u*114.08f+Vector3.up*.912f,V(.083f,.067f,.085f),"e39e36",a);}
+ if(web&&i%10==9)BatchRoad(pieces);
  }
  Nav();
  foreach(var tr in car.GetComponentsInChildren<Transform>(true))tr.gameObject.layer=8;
  if(web){
  var distances=new float[32];distances[9]=95;distances[10]=155;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
- if(obj.name=="Granite"||obj.name=="Cube")obj.layer=9;
+ if(obj.name=="Granite")obj.layer=9;
  if(obj.name=="Coastal pine")obj.layer=10;
  }
  cam.layerCullDistances=distances;cam.layerCullSpherical=true;
@@ -269,6 +291,7 @@ public class Drive:MonoBehaviour{
  float h=1-t;return a*h*h*h+3*h*h*t*b+3*h*t*t*c+d*t*t*t;}
  IEnumerator Transfer(bool enter){
  moving=true;v=0;
+ if(web)foreach(var pair in groups)if(pair.Key.StartsWith("wheel"))pair.Value.gameObject.SetActive(true);
  var eye=V(-.41f,1.415f,-.292f);
  if(!enter&&mode!=2){
  for(float u=0;u<1;u+=Time.deltaTime*4){shade=Ease(u,0,1);yield return null;}
@@ -407,7 +430,7 @@ public class Drive:MonoBehaviour{
  if(dir.magnitude<103.65f||dir.magnitude>111.84f){car.position=center+dir.normalized*Mathf.Clamp(dir.magnitude,103.65f,111.84f);v*=Mathf.Exp(-dt*4);}
  float travel=Vector3.Dot(car.position-before,Quaternion.Euler(0,yaw-dy*.5f,0)*Vector3.forward);
  foreach(var p in groups)if(p.Key.StartsWith("wheel")){
- if(web)p.Value.gameObject.SetActive(mode!=2||moving);
+ if(web&&p.Value.gameObject.activeSelf==(mode==2))p.Value.gameObject.SetActive(mode!=2);
  bool front=p.Key.EndsWith("F");float x=p.Value.localPosition.x;
  int wi=(front?0:2)+(x>0?1:0);
  float along=1-x*curve,side=front?tangent:0;
@@ -416,7 +439,7 @@ public class Drive:MonoBehaviour{
  M("464851").SetMatrix("_Vehicle",car.worldToLocalMatrix);
  groups["steer"].localRotation=Quaternion.Euler(0,0,-turn*105);
 
- foreach(Transform t in car)if(t.name=="badge")t.gameObject.SetActive(mode!=2);
+ foreach(Transform t in car)if(t.gameObject.activeSelf==(mode==2)&&t.name=="badge")t.gameObject.SetActive(mode!=2);
  if(mode==0){
  if(Input.GetMouseButton(0)||Input.GetMouseButton(1)){angle+=mx;height=Mathf.Clamp(height-my,-4,82);}
  zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.38f,3.1f,11);}

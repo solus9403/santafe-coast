@@ -20,6 +20,7 @@ start.onclick=async()=>{
  }));
  await new Promise((ok,fail)=>{let s=document.createElement('script');s.onload=ok;s.onerror=fail;s.src=config.loader;document.body.append(s)});
  delete config.loader;
+ let seatedAt=0,report='';
  const stages={lighting:'조명',vehicle:'차량',materials:'소재',terrain:'해안 지형',road:'도로',render:'첫 화면'};
  const ready=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error('화면 준비가 지연됩니다. 다른 3D 탭을 닫고 다시 시도하세요.')),120000);
@@ -27,23 +28,37 @@ start.onclick=async()=>{
    console.info('Coast',detail);
    if(detail==='ready'){clearTimeout(timer);resolve()}
    if(stages[detail]){bar.value=.86+.02*Object.keys(stages).indexOf(detail);msg.textContent=stages[detail]+' 준비 중…'}
-   if(location.search.includes('test=drive'))document.querySelector('header small').textContent=detail;
+   if(location.search.includes('test=drive')){
+    if(detail==='seated')seatedAt=performance.now();
+    if(detail.startsWith('drive ')){
+     const seconds=(performance.now()-seatedAt)/1000;
+     report=detail+' · '+seconds.toFixed(2)+'s · '+(Number(detail.split(' ')[4])/seconds).toFixed(1)+' FPS';
+    }
+    document.querySelector('header small').textContent=report?(report+(detail.startsWith('stopped')?' · '+detail:'')):detail;
+   }
   });
   canvas.addEventListener('webglcontextlost',()=>reject(Error('그래픽 연결이 끊겼습니다. 다시 시작하세요.')),{once:true});
  });
  const result=await Promise.all([createUnityInstance(canvas,config,v=>progress(.62+.23*v)),ready]);
  window.coast=result[0];
  // Only change the drawing buffer. Keep the CSS size and Unity input mapping intact.
- let budget=1280,previous=0,elapsed=0,frames=0;
+ let budget=1280,previous=0,elapsed=0,frames=0,fastWindows=0;
+ const testing=new URLSearchParams(location.search).get('test')==='drive';
+ const caption=document.querySelector('header small');
+ document.addEventListener('visibilitychange',()=>{
+  previous=elapsed=frames=fastWindows=0;
+ });
  function adapt(now){
-  const dt=now-previous;previous=now;
-  if(document.hidden||dt<=0){elapsed=frames=0}
+  const previousTime=previous,dt=now-previous;previous=now;
+  if(document.hidden||!previousTime||dt<=0){elapsed=frames=0}
   else {
    elapsed+=dt;frames++;
    if(frames<4||elapsed<1200){requestAnimationFrame(adapt);return}
    const fps=1000*frames/elapsed;
-   if(fps<24)budget=Math.max(640,budget- (fps<12?320:160));
-   else if(fps>48)budget=Math.min(1280,budget+160);
+   if(!testing)caption.textContent=Math.round(fps)+' FPS · '+canvas.width+' × '+canvas.height;
+   fastWindows=fps>52?fastWindows+1:0;
+   if(fps<32)budget=Math.max(640,budget-(fps<18?320:160));
+   else if(fastWindows>=3){budget=Math.min(1280,budget+160);fastWindows=0}
    const ratio=Math.min(devicePixelRatio,budget/Math.max(1,canvas.clientWidth));
    if(result[0].Module.devicePixelRatio!==ratio){
     result[0].Module.devicePixelRatio=ratio;
