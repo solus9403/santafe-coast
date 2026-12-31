@@ -87,6 +87,13 @@ Shader "City/Street" {
   }else if(kind>15.5){
    c=half3(.125,.156,.19)*(.92+.18*cos(21*(p.x+p.z))+.32*grain)*_CoastTint;
   }
+  if(kind>17.5){
+   float2 face=float2(dot(p.xz,float2(n.z,-n.x)),p.y);
+   float seam=1-smoothstep(.026,.056,abs(frac(face.x*3.6)-.5));
+   if(kind<18.5)c=half3(.44,.246,.144)*(.72+.26*grain-.36*seam)*_CoastTint;
+   else if(kind<19.5)c=half3(.95,.77,.47)*(.64+.53*_Darkness);
+   else c=half3(.68,.74,.8)*(.91+.17*grain-.16*seam)*_CoastTint;
+  }
   if(i.info.w>98.5){
    half4 region=tex2D(_SongdoMap,(p.xz+float2(1000,800))/2400);
    half3 lawn=half3(.25,.409,.155)*(.65+.65*tex2D(_Grass,p.xz*.064).g);
@@ -94,7 +101,7 @@ Shader "City/Street" {
    under=lerp(under,half3(.066,.238,.28)*_CoastTint,region.b);
    c=lerp(under,half3(.227,.249,.262)*_CoastTint,region.r);
   }
-  if(kind>16.5){
+  if(kind>16.5 && kind<17.5){
    clip(length(_WorldSpaceCameraPos-p)-186);
    float2 uvLeaf=i.info.xy-.5;
    clip(.242-dot(uvLeaf,uvLeaf));

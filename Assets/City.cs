@@ -315,6 +315,24 @@ public partial class Drive {
     }
    }
    if(!store||length<9)continue;
+   // Retail podiums around the plaza. The second storey alternates recessed
+   // blue glazing and bronze vertical screens, behind a stone cornice.
+   if(centre.sqrMagnitude<540000 && h>8){
+    var heading=delta.normalized;
+    var sill=(a+b)*.5f+normal*.27f;
+    land.Quad(sill+up*7.91f,delta,up*.42f,normal,12,0);
+    int bays=Mathf.Clamp(Mathf.RoundToInt(length/5.3f),2,20);
+    for(int q=0;q<bays;q++){
+     var foot=Vector3.Lerp(a,b,(q+.5f)/bays)+normal*.24f;
+     if(q%3==1){
+      land.Quad(foot+up*5.98f,heading*(length/bays-.23f),up*3.49f,normal,18,seed);
+     }else{
+      land.Quad(foot+up*5.98f,heading*.18f,up*3.49f,normal,12,0);
+     }
+     trim.Quad(foot+up*1.51f,heading*.14f,up*3.02f,normal,2,0);
+     trim.Quad(foot+up*3.17f+normal*.28f,heading*(length/bays-.05f),up*.21f,normal,19,seed);
+    }
+   }
    var axis=delta.normalized;
    int count=Mathf.Clamp(Mathf.FloorToInt(length/12),1,4);
    for(int q=0;q<count;q++){
@@ -359,6 +377,51 @@ public partial class Drive {
     }
    }
   }
+  // Five interlocking silver folded gables on the east elevation.
+  if(id==1){
+   var up=Vector3.up;
+   for(int j=0;j<5;j++){
+    var basePoint=V(319-j*.65f,0,-27.4f+44.6f*j);
+    var apex=basePoint+up*(h+11.6f)+Vector3.right*9.4f;
+    var toe=basePoint+up*1.3f+Vector3.right*3.15f;
+    for(int s=-1;s<=1;s+=2){
+     var edge=basePoint+V(-7,h,22.23f*s);
+     var ridge=basePoint+V(5.6f,16.4f,22.23f*s);
+     var trough=basePoint+V(-3.4f,2.3f,21.85f*s);
+     void Sheet(Vector3 a,Vector3 b,Vector3 c,int style){
+      halls.Panel(a,b,c,c,style);halls.Panel(c,b,a,a,style);
+     }
+     Sheet(apex,edge,ridge,20);Sheet(apex,ridge,toe,s==1?20:12);
+     Sheet(toe,ridge,trough,7);
+     var run=ridge-toe;
+     var baseEdge=Vector3.Lerp(toe,ridge,.5f);
+     // Glass vestibules recessed beneath each projecting roof fold.
+     var threshold=V(baseEdge.x-1.8f,0,baseEdge.z);
+     var facing=Vector3.right;
+     halls.Quad(threshold+up*2.3f,-Vector3.forward*16f,up*4.6f,facing,7,0);
+     halls.Quad(threshold+up*4.66f+facing*.15f,-Vector3.forward*16f,up*.23f,facing,19,0);
+     for(int frame=-4;frame<=4;frame++){
+      var jamb=threshold+Vector3.forward*(frame*1.96f);
+      halls.Box(jamb+up*2.31f,V(.23f,4.62f,.083f),12);
+     }
+     var curb=toe+Vector3.forward*(s*11.12f)+Vector3.right*4.6f;
+     halls.Quad(curb-Vector3.up*1.21f,Vector3.forward*22.25f,Vector3.right*8.75f,Vector3.up,1,0);
+     for(int n=1;n<=5;n++){
+      var entry=Vector3.Lerp(toe,ridge,n/6f);
+      var baseFoot=entry-Vector3.up*entry.y;
+      halls.Box(baseFoot+Vector3.up*entry.y*.5f,V(.19f,entry.y,.19f),2);
+      halls.Box(baseFoot+Vector3.right*4.37f+Vector3.up*.42f,V(.19f,.94f,.19f),2);
+     }
+     halls.Quad((ridge+toe)*.5f+Vector3.right*.09f,run,Vector3.Cross(Vector3.right,run).normalized*.47f,Vector3.right,2,0);
+     for(int rib=1;rib<12;rib++){
+      float t=rib/12f;
+      var u=Vector3.Lerp(apex,ridge,t);
+      var v=Vector3.Lerp(toe,ridge,t);
+      halls.Quad((u+v)*.5f+Vector3.right*.08f,v-u,Vector3.forward*.087f,Vector3.right,2,0);
+     }
+    }
+   }
+  }
   int first=id==1?1:4;
   Vector3 start=pts[first],end=pts[first+1];
   Vector3 axis=(end-start).normalized,outward=Vector3.Cross(Vector3.up,axis);
@@ -378,6 +441,8 @@ public partial class Drive {
   halls.Sign((start+end)*.5f+outward*.35f+Vector3.up*15,outward,32,8,6);
   for(int i=0;i<=14;i++){
    var p=Vector3.Lerp(start,end,i/14f);
+   var pier=p+outward*6.55f;
+   halls.Quad(pier+Vector3.up*6.26f,axis*.51f,Vector3.up*3.14f,outward,19,0);
    halls.Box(p+outward*5.9f+Vector3.up*4,V(.62f,8,.62f),1);
    halls.Box(p+outward*1.1f+Vector3.up*4,V(.35f,8,.35f),2);
    halls.Quad(p+Vector3.up*4+outward*.05f,axis*.32f,Vector3.up*8,outward,1,0);
@@ -695,6 +760,37 @@ public partial class Drive {
     plaza.Box(post,V(.17f,.93f,.17f),2);
     plaza.Box(post+Vector3.up*.346f,V(.177f,.071f,.177f),10);
    }
+  }
+  // Planted forecourt, granite planters and timber seats along the entrance.
+  for(int j=0;j<12;j++){
+   var centre=V(-16+12*j,0,108- .54f*j);
+   if(Driveable(centre,-3)||BuildingAt(centre,2))continue;
+   var bed=Tile(centre).detail;
+   bed.Box(centre+Vector3.up*.21f,V(7.4f,.65f,2.9f),1);
+   bed.Box(centre+Vector3.up*.56f,V(7.16f,.12f,2.64f),5);
+   bed.Box(centre+V(0,.55f,-1.49f),V(6.92f,.14f,.46f),3);
+   Plant(centre+V(-2,.49f,0),false);
+   Plant(centre+V(2,.49f,0),false);
+  }
+  for(int j=0;j<5;j++){
+   var row=V(332,0,-27.4f+j*44.6f);
+   var podium=Tile(row).detail;
+   for(int n=-1;n<=1;n+=2){
+    var bed=row+Vector3.forward*(n*17);
+    if(Driveable(bed,-2))continue;
+    podium.Box(bed+Vector3.up*.135f,V(3.33f,.41f,6.94f),1);
+    podium.Box(bed+Vector3.up*.38f,V(3.12f,.18f,6.74f),5);
+    Plant(bed+Vector3.up*.41f,false);
+    podium.Box(bed+V(-1.82f,.45f,0),V(.41f,.19f,6.2f),3);
+   }
+  }
+  for(int i=0;i<21;i++){
+   var verge=V(342,0,-42+i*11.4f);
+   if(Driveable(verge,-1)||BuildingAt(verge,2))continue;
+   var edge=Tile(verge).detail;
+   edge.Box(verge,V(3.42f,.46f,9.73f),1);
+   edge.Box(verge+Vector3.up*.26f,V(3.25f,.08f,9.56f),5);
+   Plant(verge+Vector3.up*.28f,false);
   }
   // Turn arrows point to the through aisle. No selection trigger is required.
   foreach(float x in new[]{-25f,24f,84f}){

@@ -38,11 +38,19 @@ SubShader {
   float shoulder=.24*smoothstep(.94,1.15,p.y)-.19*(1-smoothstep(.47,.67,p.y));
   float3 side=normalize(float3(sign(p.x),shoulder+.12*(p.y-.84)-lip*archY*.52,
     .052*p.z+sign(p.z)*(.52*smoothstep(1.59,2.11,Z)-lip*archZ*.51)));
-  float3 N=normalize(lerp(v.normal,side,flank*(.994-.14*fender)));
+  // Long, continuous character lines from the belt to the rear haunch.
+  float gv=1-step(.35,abs(_Model-2));
+  float ridge=p.y-(.879-.027*p.z);
+  side.y+=.09*tanh(30*ridge)*exp(-abs(ridge)*8)+gv*.075*tanh((p.y-.56)*26);
+  float3 N=normalize(lerp(v.normal,side,flank*(.99-.09*fender)));
   float top=smoothstep(.48,.92,N.y)*smoothstep(.975,1.12,p.y)*smoothstep(.8,1.24,p.z);
   N=normalize(lerp(N,normalize(float3(.17*p.x,1,.13+.27*smoothstep(1.55,2.21,p.z))),.86*top));
   float hatch=smoothstep(1.92,2.17,-p.z)*smoothstep(.3,.82,-N.z);
   N=normalize(lerp(N,normalize(float3(.29*p.x,.07+.3*smoothstep(1,1.33,p.y),-1)),.83*hatch));
+  // The Tucson lamp carrier is a shallow continuous arc, independent of the scan's baked facets.
+  float carrier=(1-step(1.5,_Model))*smoothstep(2.0,2.17,p.z)*smoothstep(.696,.762,p.y)
+    *(1-smoothstep(.951,.998,p.y))*(1-smoothstep(.728,.815,X));
+  N=normalize(lerp(N,normalize(float3(.345*p.x,.026+.08*(p.y-.85),1)),carrier));
   v.normal=N;v.tangent.xyz=normalize(v.tangent.xyz-N*dot(N,v.tangent.xyz)+float3(1e-6,0,0));}
  void finish(Input i,SurfaceOutputStandard o,inout fixed4 c){c.rgb=CoastGrade(c.rgb);}
  float band(float a,float l,float h){return step(l,a)*step(a,h);}
@@ -85,7 +93,8 @@ SubShader {
   mask=max(mask,max(mirror,area));
   mask=max(mask,bright*step(.5,garnish));
   // Model-specific lamps follow the swept profiles, including the two-line GV80 lenses.
-  float ledT=lineMask(y-(.895+.026*x*x),.009)*step(x,.754);
+  float ledT=max(lineMask(y-(.889+.018*x*x),.009)*step(x,.742),
+    lineMask(x-(.778-.18*(y-.81)),.014)*band(y,.745,.958));
   float ledG=max(lineMask(y-(.854+.065*x),.014),lineMask(y-(.735+.081*x),.012))*band(x,.59,.932);
   float ledB=max(lineMask(y-(.769+.164*x),.009),lineMask(y-(.857+.181*x),.009)*step(.61,x))*band(x,.45,.85);
   float led=step(2.02,z)*(tuc*ledT+gen*ledG+buick*ledB);
@@ -115,22 +124,41 @@ SubShader {
   mask=max(mask,max(hatch,apron));
   exclude=lerp(exclude,saturate(light+red+lettering+emblem+strip+reverse),hatch);
   mask=max(mask,max(panel,hood));
+  // The Tucson nose has a painted panel between its two running lamps.
+  // Segment by body-space contours so that baked highlights do not turn into holes.
+  float nose=tuc*smoothstep(1.78,2.095,z);
+  float cheek=smoothstep(.762,.832,x)*smoothstep(.63,.84,y);
+  float upper=smoothstep(.945-.019*x*x,.963-.019*x*x,y);
+  float bridge=smoothstep(.715,.741,y)*(1-smoothstep(.916,.948,y))*(1-smoothstep(.702,.766,x));
+  float chin=smoothstep(.368,.425,y)*(1-smoothstep(.557,.596,y))*smoothstep(.62,.77,x);
+  float mark=(1-smoothstep(.94,1.04,length(float2(x/.092,(y-1.014)/.029))))*smoothstep(.42,.68,Y);
+  float coat=max(max(upper,bridge),max(cheek,chin));
+  mask=lerp(mask,coat,nose);
+  exclude=lerp(exclude,saturate(led+mark+plate),nose);
+  float rail=tuc*smoothstep(.775,.872,x)*(1-smoothstep(.804,.965,z))*smoothstep(-1.64,-1.39,z);
+  float beltY=1.157-.021*z;
+  float skin=rail*smoothstep(.57,.625,y)*(1-smoothstep(beltY-.012,beltY+.003,y))*smoothstep(lip-.055,lip+.022,y);
+  float sail=tuc*smoothstep(.78,.846,x)*(1-smoothstep(.96,1.004,x))*band(z,.48,1.246)*smoothstep(1.026,1.068,y)*(1-smoothstep(1.126,1.153,y));
+  mask=max(mask,max(skin,sail));
   mask=saturate(mask)*_Apply*(1-exclude);
   // Suppress baked image lighting on smooth doors, retain low amplitude surface grain.
-  float shade=lerp(.966+.031*Y,.984,max(panel,hatch));
+  float shade=lerp(.966+.031*Y,.984,max(nose,max(panel,hatch)));
   o.Albedo=lerp(a,_Tint.rgb*shade,mask);
   // Narrow inset along each shut line, with a body-colour pull above the recess.
-  float post=-.181-.015*gen+.024*buick;
+  float post=-.181-.015*gen-.001*buick;
   float shut=1-smoothstep(.0018,.0045+fwidth(z),abs(z-post));
   float pullZ=min(abs(z-post-.177),abs(z+1.012));
   float pullY=y-(1.018+.014*gen-.021*z);
   float pocket=1-smoothstep(.7,1.1,length(float2(pullZ/.115,pullY/.044)));
   float pull=1-smoothstep(.0,.005,length(float2(max(0,pullZ-.081),pullY-.003))-.013);
-  o.Albedo*=1-panel*(shut*.38+pocket*.37);
-  o.Albedo+=panel*pull*(.07+.12*saturate(40*pullY));
+  float handle=saturate(panel*(1-smoothstep(.001,.007,abs(pullY)-.012))*(1-smoothstep(.076,.091,pullZ)));
+  o.Albedo*=1-panel*(shut*.29+pocket*.105);
+  o.Albedo=lerp(o.Albedo,lerp(_Tint.rgb*.58+.09,half3(.034,.036,.04),buick),handle*_Apply);
+  o.Albedo+=panel*pull*(.013+.105*saturate(64*pullY));
   o.Metallic=lerp(mr.b*.81,.29*_Metallic*(1-.57*_Matte),mask);
   o.Smoothness=lerp(o.Smoothness,.635-.239*_Matte,mask);
-  o.Normal=normalize(float3(n.xy*lerp(.52,.003,mask),lerp(max(.22,n.z),1,mask)));
+  float clean=max(mask,nose*bridge);
+  o.Normal=normalize(float3(n.xy*lerp(.52,.003,clean),lerp(max(.22,n.z),1,clean)));
   o.Occlusion=lerp(.62,1,smoothstep(.3,.84,y));
   float3 ray=normalize(WorldReflectionVector(i,o.Normal));
   float2 coords=float2(.5-atan2(ray.z,ray.x)*.15915494,1-acos(clamp(ray.y,-1,1))*.31830989);

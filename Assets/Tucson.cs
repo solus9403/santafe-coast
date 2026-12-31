@@ -176,12 +176,14 @@ public partial class Drive {
   var trim=new Panels();var seats=new Panels();var inside=new Panels();var lining=new Panels();
   trim.Box(V(0,.377f,-.32f),V(1.51f,.069f,3.17f),Quaternion.identity);
   // Continuous lower dash behind each captured centre stack.
-  trim.Box(V(0,.823f,.658f),V(1.655f,.389f,.248f),Quaternion.Euler(-7,0,0));
+  trim.Box(V(0,.823f,.658f),V(1.49f,.389f,.248f),Quaternion.Euler(-7,0,0));
   if(id==3){
    trim.Box(V(-.661f,1.023f,.541f),V(.334f,.151f,.219f),Quaternion.Euler(-5,0,0));
    seats.Box(V(-.694f,.884f,.488f),V(.246f,.15f,.16f),Quaternion.identity);
   }
-  trim.Box(V(0,1.047f,.839f),V(1.65f,.132f,.503f),Quaternion.identity);
+  // Taper the instrument support below the A-pillars. A full-width box
+  // reaches beyond the scanned front wings, particularly on the Tucson.
+  trim.Box(V(0,1.032f,.839f),V(id==1?1.404f:1.5f,.123f,.503f),Quaternion.identity);
   trim.Box(V(0,roof+.044f,-.79f),V(1.29f,.028f,1.964f),Quaternion.identity);
   trim.Box(V(0,.761f,-1.99f),V(1.47f,.725f,.077f),Quaternion.identity);
   // Rounded cushion, bolsters and head restraints.

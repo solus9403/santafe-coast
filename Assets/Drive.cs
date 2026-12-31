@@ -374,6 +374,8 @@ public partial class Drive:MonoBehaviour{
  if(web&&Application.absoluteURL.Contains("test=paint")){
  if(Application.absoluteURL.Contains("test=paint-open"))hinge.localRotation=Quaternion.Euler(0,48,0);
  walker=car.position+V(-3.45f,0,.25f);look=90;pitch=13;Refinish(activeCar,1);freeLook=false;
+ if(url.Contains("frontview")){walker=car.position+V(-1.38f,0,5.12f);look=161;pitch=12;}
+ if(url.Contains("hallview")){walker=V(395,48,-42);look=308;pitch=18;}
  if(url.Contains("rearview")){walker=car.position+V(0,0,-5.9f);look=0;pitch=11;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
  if(url.Contains("parkview")){walker=V(173,116,1396);look=182;pitch=14;}

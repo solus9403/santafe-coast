@@ -68,3 +68,12 @@ https://k-studio.kr/posting/ko/k-tour_100/071-080/img/l070-incheon-songdo-g-towe
 https://kiramonthly.com/2406
 https://www.kpf.com/project/convensia-convention-center
 Adapted OSM data also includes signal locations, building levels, heights and heritage areas.
+
+FLEET AND CONVENSIA DETAIL PASS
+Source Meshy bodies resampled from original GLBs, with separate door and glazing, revised normals and paint regions.
+Photo references only
+https://www.khan.co.kr/article/202602020958001
+https://filelab.co.kr/auctionimg/2025/20250704/B000240202401300137314.jpg
+https://www.hyundai.news/uk/articles/press-releases/all-new-hyundai-tucson-october-2026.html
+https://www.kolesa.ru/news/novyi-krossover-buick-electra-e7-predlozen-v-dvux-variantax-moshhnosti
+https://www.lutherauto.com/inventory/new-2026-genesis-gv80-3-5t-prestige-awd-sport-utility-kmuheesc1tu333441/
