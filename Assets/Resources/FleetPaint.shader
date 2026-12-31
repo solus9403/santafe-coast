@@ -27,11 +27,22 @@ SubShader {
  void vert(inout appdata_full v,out Input i){UNITY_INITIALIZE_OUTPUT(Input,i);i.local=v.vertex.xyz;
   // Soften scanned ripples without moving the silhouette or separating the door seam.
   float3 p=i.local;
-  float flank=smoothstep(.8,.91,abs(p.x))*smoothstep(.64,.96,abs(v.normal.x))
-    *smoothstep(.43,.68,p.y)*(1-smoothstep(1.04,1.2,p.y))*(1-smoothstep(1.69,2.16,abs(p.z)));
-  float top=smoothstep(.76,.98,v.normal.y)*smoothstep(.99,1.15,p.y)*smoothstep(.86,1.36,p.z);
-  float3 side=normalize(float3(sign(p.x),.14*(p.y-.85),.055*p.z));
-  float3 N=normalize(lerp(lerp(v.normal,side,.63*flank),float3(0,.985,.17),.47*top));
+  if(_Rim>.5)return;
+  // Evaluate a shared curvature field in car space, including cut vertices on the door.
+  float X=abs(p.x),Z=abs(p.z);
+  float flank=smoothstep(.745,.84,X)*smoothstep(.37,.57,p.y)*
+    (1-smoothstep(1.105,1.207,p.y))*(1-smoothstep(1.71,2.18,Z));
+  float fender=smoothstep(.9,1.23,Z)*(1-smoothstep(1.65,2.06,Z));
+  float archY=p.y-.394,archZ=Z-1.41;
+  float lip=1-smoothstep(.4,.56,length(float2(archY,archZ)));
+  float shoulder=.24*smoothstep(.94,1.15,p.y)-.19*(1-smoothstep(.47,.67,p.y));
+  float3 side=normalize(float3(sign(p.x),shoulder+.12*(p.y-.84)-lip*archY*.52,
+    .052*p.z+sign(p.z)*(.52*smoothstep(1.59,2.11,Z)-lip*archZ*.51)));
+  float3 N=normalize(lerp(v.normal,side,flank*(.994-.14*fender)));
+  float top=smoothstep(.48,.92,N.y)*smoothstep(.975,1.12,p.y)*smoothstep(.8,1.24,p.z);
+  N=normalize(lerp(N,normalize(float3(.17*p.x,1,.13+.27*smoothstep(1.55,2.21,p.z))),.86*top));
+  float hatch=smoothstep(1.92,2.17,-p.z)*smoothstep(.3,.82,-N.z);
+  N=normalize(lerp(N,normalize(float3(.29*p.x,.07+.3*smoothstep(1,1.33,p.y),-1)),.83*hatch));
   v.normal=N;v.tangent.xyz=normalize(v.tangent.xyz-N*dot(N,v.tangent.xyz)+float3(1e-6,0,0));}
  void finish(Input i,SurfaceOutputStandard o,inout fixed4 c){c.rgb=CoastGrade(c.rgb);}
  float band(float a,float l,float h){return step(l,a)*step(a,h);}
@@ -95,18 +106,35 @@ SubShader {
   float shoulder=1.151+.027*gen-.021*z;
   float panel=flank*smoothstep(lower-.047,lower+.026,y)*(1-smoothstep(shoulder,shoulder+.014,y));
   float hood=smoothstep(.94,1.16,z)*(1-smoothstep(1.98,2.23,z))*smoothstep(.988,1.07,y)*(1-smoothstep(1.17,1.29,y));
+  // Tucson rear: preserve the light bar, bright script and Hyundai emblem independently of body luminance.
+  float hatch=tuc*smoothstep(1.925,2.09,-z)*smoothstep(.655,.76,y)*(1-smoothstep(1.15,1.211,y));
+  float lettering=band(y,.915,.984)*step(x,.384)*smoothstep(.51,.8,Y);
+  float emblem=band(y,1.085,1.176)*step(x,.098)*smoothstep(.31,.66,Y);
+  float strip=band(y,1.026,1.069)*step(x,.754);
+  float apron=tuc*smoothstep(1.99,2.16,-z)*band(y,.426,.686)*smoothstep(.23,.5,Y);
+  mask=max(mask,max(hatch,apron));
+  exclude=lerp(exclude,saturate(light+red+lettering+emblem+strip+reverse),hatch);
   mask=max(mask,max(panel,hood));
   mask=saturate(mask)*_Apply*(1-exclude);
   // Suppress baked image lighting on smooth doors, retain low amplitude surface grain.
-  float shade=lerp(.942+.067*Y,.984,core);
+  float shade=lerp(.966+.031*Y,.984,max(panel,hatch));
   o.Albedo=lerp(a,_Tint.rgb*shade,mask);
+  // Narrow inset along each shut line, with a body-colour pull above the recess.
+  float post=-.181-.015*gen+.024*buick;
+  float shut=1-smoothstep(.0018,.0045+fwidth(z),abs(z-post));
+  float pullZ=min(abs(z-post-.177),abs(z+1.012));
+  float pullY=y-(1.018+.014*gen-.021*z);
+  float pocket=1-smoothstep(.7,1.1,length(float2(pullZ/.115,pullY/.044)));
+  float pull=1-smoothstep(.0,.005,length(float2(max(0,pullZ-.081),pullY-.003))-.013);
+  o.Albedo*=1-panel*(shut*.38+pocket*.37);
+  o.Albedo+=panel*pull*(.07+.12*saturate(40*pullY));
   o.Metallic=lerp(mr.b*.81,.29*_Metallic*(1-.57*_Matte),mask);
   o.Smoothness=lerp(o.Smoothness,.635-.239*_Matte,mask);
-  o.Normal=normalize(float3(n.xy*lerp(.68,.016,mask),lerp(max(.22,n.z),1,mask)));
+  o.Normal=normalize(float3(n.xy*lerp(.52,.003,mask),lerp(max(.22,n.z),1,mask)));
   o.Occlusion=lerp(.62,1,smoothstep(.3,.84,y));
   float3 ray=normalize(WorldReflectionVector(i,o.Normal));
   float2 coords=float2(.5-atan2(ray.z,ray.x)*.15915494,1-acos(clamp(ray.y,-1,1))*.31830989);
-  half4 sky=tex2Dlod(_Sky,float4(coords,0,2.9+4.1*(1-o.Smoothness)));
+  half4 sky=tex2Dlod(_Sky,float4(coords,0,3.75+4.1*(1-o.Smoothness)));
   half3 env=_Sky_HDR.x>0?DecodeHDR(sky,_Sky_HDR):sky.rgb;
   float edge=pow(1-saturate(abs(dot(normalize(i.viewDir),o.Normal))),5);
   o.Emission=mask*_CoastTint*min(env,2.1)*(.058+.049*o.Smoothness+.052*edge)*o.Occlusion;

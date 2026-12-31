@@ -50,10 +50,43 @@ public partial class Drive {
    uv[i]=new Vector2(r.ReadUInt16()/65535f,r.ReadUInt16()/65535f);
   }
   for(int i=0;i<t.Length;i++)t[i]=r.ReadInt32();
+  if(expected==0||expected==1)RelaxSkin(v,t);
   var mesh=new Mesh{indexFormat=count>65534?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};
   mesh.vertices=v;mesh.normals=n;mesh.uv=uv;mesh.triangles=t;
   if(expected!=2&&expected!=3)mesh.RecalculateTangents();
   mesh.UploadMeshData(true);return mesh;
+ }
+ // Weld only the filter samples across UV splits. Never move a boundary,
+ // including the shared moving door cut or the outline around the windows.
+ static void RelaxSkin(Vector3[] vertices,int[] faces){
+  var ids=new int[vertices.Length];
+  var weld=new Dictionary<Vector3,int>(vertices.Length);
+  for(int j=0;j<ids.Length;j++){
+   if(!weld.TryGetValue(vertices[j],out int id))weld[vertices[j]]=id=j;
+   ids[j]=id;
+  }
+  var sum=new Vector3[ids.Length];var weight=new float[ids.Length];
+  var boundary=new int[ids.Length];
+  for(int i=0;i<faces.Length;i+=3){
+   for(int j=0;j<3;j++){
+    int a=ids[faces[i+j]],b=ids[faces[i+(j+1)%3]],c=ids[faces[i+(j+2)%3]];
+    boundary[a]^=b^c;
+    void Sample(int index){
+     var diff=vertices[index]-vertices[a];
+     float w=1/(.00042f+diff.sqrMagnitude);
+     sum[a]+=diff*w;weight[a]+=w;
+    }
+    Sample(b);Sample(c);
+   }
+  }
+  for(int j=0;j<ids.Length;j++){
+   int k=ids[j];var p=vertices[j];
+   if(boundary[k]!=0||weight[k]<=0||p.y<.48f)continue;
+   var d=sum[k]/weight[k];
+   float side=Mathf.InverseLerp(.765f,.875f,Mathf.Abs(p.x))*Mathf.InverseLerp(1.21f,1.06f,p.y)*Mathf.InverseLerp(2.21f,1.64f,Mathf.Abs(p.z));
+   float hood=Mathf.InverseLerp(.96f,1.17f,p.y)*Mathf.InverseLerp(.97f,1.32f,p.z);
+   vertices[j]+=Vector3.ClampMagnitude(new Vector3(d.x*side,d.y*hood,0)*.68f,.0045f);
+  }
  }
  void Attach(Transform parent,string label,Mesh mesh,Material m,bool cast=false){
   var part=Node(label,parent,Vector3.zero).gameObject;

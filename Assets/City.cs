@@ -5,6 +5,7 @@ using System.IO;
 
 public partial class Drive {
  bool city;
+ Vector3 signalEye;float signalLook;
  // Shared scene, navigation and collision data. One Unity unit is one metre.
  // Source and transform are documented in songdo.py. Colour masks for the
  // dashboard and streetlights are drawn from the same road segments as the tyres.
@@ -197,9 +198,11 @@ public partial class Drive {
     pixels[idx].g=(byte)Mathf.Max(pixels[idx].g,255*Mathf.Exp(-.012f*d));
    }
   }
-  public void Water(Vector3[] ring,Bounds box){
+  public void Water(Vector3[] ring,Bounds box,bool grass=false){
    for(int z=Z(box.min.z);z<=Z(box.max.z);z++)for(int x=X(box.min.x);x<=X(box.max.x);x++)
-    if(Inside(ring,Pt(x,z),0))pixels[z*size+x].b=255;
+    if(Inside(ring,Pt(x,z),0)){
+     if(grass)pixels[z*size+x].a=255;else pixels[z*size+x].b=255;
+    }
   }
   public void Install(){
    var texture=new Texture2D(size,size,TextureFormat.RGBA32,true,true){
@@ -215,6 +218,10 @@ public partial class Drive {
   Vector3 up=Vector3.up,centre=box.center;
   float seed=Random.value;
   int style=id!=0||h>80?0:h>32?2:Random.Range(0,4);
+  if(id==8)style=1;
+  if(id==6)style=2;
+  if(id==3)seed=.93f;
+  if(id==1||id==2)seed=.31f;
   if(id==4){
    // The three concave silver shells of Tri-Bowl rise from a reflecting pool.
    void Bowl(Vector3 root,float radius,float height){
@@ -229,6 +236,27 @@ public partial class Drive {
    }
    Bowl(V(61,0,1255),24,20);Bowl(V(65,0,1298),15,15);Bowl(V(93,0,1296),15,14);
    return;
+  }
+  // Park museum's pale scroll facade and hanok roofs on mapped courtyard footprints.
+  if(id==8||id==6||id==7){
+   for(int j=0;j<pts.Length;j++){
+    Vector3 left=pts[j],right=pts[(j+1)%pts.Length],run=right-left;
+    Vector3 outDir=Vector3.Cross(up,run).normalized;
+    if(id==8){
+     var eave=outDir*1.25f+up*h;
+     land.Panel(left+eave,right+eave,Vector3.Lerp(right,centre,.64f)+up*(h+2.53f),Vector3.Lerp(left,centre,.64f)+up*(h+2.53f),16);
+     land.Panel(left+eave-up*.3f,right+eave-up*.3f,right+eave,left+eave,3);
+     for(float x=0;x<run.magnitude;x+=2.75f)land.Box(left+run.normalized*x+up*h*.5f,V(.22f,h,.22f),3);
+    }else if(id==6){
+     land.Panel(left+up*3,right+up*3,right+up*h,left+up*h,12);
+     land.Panel(left+outDir*.25f+up*(h-1),right+outDir*.25f+up*(h-1),right+outDir*.25f+up*(h+1),left+outDir*.25f+up*(h+1),12);
+    }else land.Quad((left+right)*.5f+up*4+outDir*.5f,run,outDir*1.75f,up,3,0);
+   }
+   if(id==8){
+    var inner=new Vector3[pts.Length];
+    for(int j=0;j<pts.Length;j++)inner[j]=Vector3.Lerp(pts[j],centre,.64f);
+    land.Lid(inner,tri,h+2.53f,16,0);
+   }
   }
   var top=new Vector3[pts.Length];
   for(int i=0;i<pts.Length;i++){
@@ -267,6 +295,16 @@ public partial class Drive {
     // Broad diagonal cut-outs at the top of G Tower.
     blocks.Panel(a+normal*.15f+up*(h-37),b+normal*.15f+up*(h-9),b+normal*.15f+up*h,a+normal*.15f+up*h,5,seed);
     continue;
+   }
+   if(h>65 && id==0 && length>7){
+    // Alternating stone piers, set-back rooftop equipment and parapet slots.
+    for(float offset=1;offset<length;offset+=7.4f){
+     var col=a+delta.normalized*offset+normal*.39f;
+     land.Quad(col+up*(h*.5f),delta.normalized*.84f,up*h,normal,12,0);
+    }
+    land.Quad((a+b)*.5f+up*(h+.8f),delta,up*1.6f,normal,12,0);
+    var parapet=Vector3.Lerp((a+b)*.5f,centre,.35f)+up*(h+2.1f);
+    land.Quad(parapet,delta*.65f,up*4.2f,normal,2,0);
    }
    if(id==3){
     for(int k=0;k<3;k++){
@@ -325,6 +363,15 @@ public partial class Drive {
   Vector3 start=pts[first],end=pts[first+1];
   Vector3 axis=(end-start).normalized,outward=Vector3.Cross(Vector3.up,axis);
   var fascia=(start+end)*.5f+Vector3.up*8.5f+outward*7.2f;
+  for(int bay=0;bay<14;bay++){
+   var startBay=Vector3.Lerp(start,end,bay/14f)+outward*5.87f;
+   var endBay=Vector3.Lerp(start,end,(bay+1)/14f)+outward*5.87f;
+   var diagonal=endBay-startBay+Vector3.up*6.83f;
+   halls.Quad(startBay+Vector3.up*.85f+diagonal*.5f,diagonal,Vector3.Cross(outward,diagonal).normalized*.24f,outward,12,0);
+   var doorway=(startBay+endBay)*.5f-outward*5.66f;
+   halls.Quad(doorway+Vector3.up*1.86f,axis*4.43f,Vector3.up*3.72f,outward,7,0);
+   for(int j=-2;j<=2;j++)halls.Quad(doorway+axis*(j*1.08f)+Vector3.up*1.86f+outward*.04f,axis*.078f,Vector3.up*3.72f,outward,12,0);
+  }
   halls.Quad(fascia,end-start,Vector3.up*1.36f,outward,12,0);
   halls.Quad(fascia+Vector3.up*.68f-outward*3.6f,start-end,outward*7.2f,Vector3.up,12,0);
   halls.Quad(fascia-Vector3.up*.68f-outward*3.6f,end-start,outward*7.2f,Vector3.down,1,0);
@@ -347,6 +394,7 @@ public partial class Drive {
   var tiles=new Dictionary<Vector2Int,CityTile>();
   var atlas=new Wayfinder();
   var network=new List<StreetSegment>();
+  var signals=new List<Vector3>();
   var busStops=new List<Vector3>();
   var lawns=new List<(Vector3[],Bounds)>();
   var water=new List<(Vector3[],Bounds)>();
@@ -356,8 +404,8 @@ public partial class Drive {
    return t;
   }
   var ground=new DistrictMesh();
-  ground.Quad(V(0,-.155f,450),Vector3.right*3200,Vector3.forward*3400,Vector3.up,0,0);
-  ground.Install(transform,paving,0);
+  ground.Quad(V(0,-.155f,450),Vector3.right*3200,Vector3.forward*3400,Vector3.up,0,99);
+  ground.Install(transform,new Material(paving){renderQueue=1900},0);
   // Songdo.txt is compact, little-endian local geometry after four licence lines.
   var text=Resources.Load<TextAsset>("Songdo").text;
   int offset=0;
@@ -390,7 +438,8 @@ public partial class Drive {
      }
     }else{
      int[] tri=new int[r.ReadUInt16()];for(int j=0;j<tri.Length;j++)tri[j]=r.ReadUInt16();
-     if(kind=='s')busStops.AddRange(pts);
+     if(kind=='l')signals.AddRange(pts);
+     else if(kind=='s')busStops.AddRange(pts);
      else if(kind=='b'){
       Building(tile,pts,tri,box,h,type);
       box.Expand(4);IndexArea(footprintIndex,pts,box);
@@ -399,7 +448,7 @@ public partial class Drive {
       atlas.Water(pts,box);water.Add((pts,box));
      }else{
       tile.land.Lid(pts,tri,-.088f,5,0);
-      lawns.Add((pts,box));
+      atlas.Water(pts,box,true);lawns.Add((pts,box));
      }
     }
     if(++records%220==0)yield return null;
@@ -407,6 +456,15 @@ public partial class Drive {
   }
   void Plant(Vector3 p,bool wild){
    var g=Node("Songdo street tree",null,p);
+   if(wild){
+    var proxy=Tile(p).land;
+    for(int n=0;n<4;n++){
+     float a=n*Mathf.PI*.5f;
+     var e=V(Mathf.Cos(a),0,Mathf.Sin(a))*2.65f;
+     var u=Vector3.up;
+     proxy.Quad(p+u*4.6f,e*2,u*6,Vector3.Cross(u,e).normalized,17,n);
+    }
+   }
    g.gameObject.layer=10;g.localScale=Vector3.one*Random.Range(.84f,1.37f);
    g.localRotation=Quaternion.Euler(0,Random.Range(0,360),0);
    g.gameObject.AddComponent<MeshFilter>().sharedMesh=trees[Random.Range(wild?0:1,3)];
@@ -515,16 +573,82 @@ public partial class Drive {
    }
    mesh.Sign(back+normal*.03f+up*2.13f,normal,2.15f,.54f,4);
   }
+  // Signals are snapped to the local direction of the mapped approach.
+  var heads=new List<Vector3>();
+  foreach(var point in signals){
+   if(!streets.TryGetValue(Cell(point),out var ways))continue;
+   foreach(var approach in ways){
+    if(approach.code%4==0||!approach.Contains(point,-1.8f))continue;
+    var along=approach.forward;
+    float u=Vector3.Dot(point-approach.a,along);
+    if(u< -2||u>approach.length+2)continue;
+    Vector3 centre=approach.a+along*u;
+    for(int direction=-1;direction<=1;direction+=2){
+     if(direction<0&&approach.code%4==1)continue;
+     Vector3 travel=along*direction;
+     if(direction>0?u<2:u>approach.length-2)continue;
+     Vector3 side=Vector3.Cross(Vector3.up,travel);
+     Vector3 foot=centre-travel*6+side*(approach.radius+.85f);
+     if(BuildingAt(foot,.35f)||heads.Exists(p=>(p-foot).sqrMagnitude<45))continue;
+     if(heads.Count==0){
+      signalEye=centre-travel*23+side*(approach.radius*.5f);
+      signalLook=Mathf.Atan2(travel.x,travel.z)*Mathf.Rad2Deg;
+     }
+     heads.Add(foot);
+     var steel=Tile(foot).detail;
+     Vector3 up=Vector3.up;
+     steel.Box(foot+up*3.14f,V(.18f,6.28f,.18f),2);
+     steel.Box(foot+up*.53f,V(.32f,1.06f,.32f),2);
+     float reach=approach.radius*.67f+1.2f;
+     var lamp=foot-side*reach+up*5.65f;
+     steel.Quad(foot+up*6.03f-side*(reach*.5f),side*(reach+1.5f),up*.15f,-travel,2,0);
+     steel.Quad(lamp+travel*.08f,-side*1.65f,up*.57f,travel,2,0);
+     steel.Quad(lamp,side*1.65f,up*.57f,-travel,14,Mathf.Abs(travel.x)>Mathf.Abs(travel.z)?1:0);
+     steel.Quad(lamp+up*.29f-travel*.11f,side*1.69f,travel*.37f,up,2,0);
+     steel.Quad(centre-travel*9+side*(approach.radius*.5f)+up*.055f,side*approach.radius,travel*.46f,up,9,0);
+    }
+   }
+  }
+  // Waterfront stone coping, timber promenades, stainless rails and benches.
+  foreach(var lake in water){
+   var ring=lake.Item1;
+   for(int e=0;e<ring.Length;e++){
+    var a=ring[e];var b=ring[(e+1)%ring.Length];
+    var edge=b-a;float length=edge.magnitude;
+    if(length<.32f||Driveable((a+b)*.5f,0))continue;
+    var dir=edge.normalized;
+    var bank=Vector3.Cross(Vector3.up,dir);
+    var up=Vector3.up;
+    var mesh=Tile((a+b)*.5f).detail;
+    mesh.Quad((a+b)*.5f+bank*1.49f+up*.013f,edge+dir*.41f,-bank*3,up,15,0);
+    mesh.Quad((a+b)*.5f+bank*.14f+up*.105f,edge+dir*.11f,-bank*.38f,up,1,0);
+    mesh.Quad((a+b)*.5f+up*.032f,edge,up*.19f,-bank,2,0);
+    if(length<4)continue;
+    for(int h=1;h<=3;h++)mesh.Quad((a+b)*.5f+up*(.31f*h+.16f),edge,up*(h==3?.072f:.026f),-bank,h==3?3:2,0);
+    int posts=Mathf.CeilToInt(length/3);
+    for(int k=0;k<posts;k++)mesh.Box(Vector3.Lerp(a,b,k/(float)posts)+up*.57f,V(.081f,1.14f,.081f),2);
+    if(length<12)continue;
+    var seat=(a+b)*.5f+bank*2.47f;
+    mesh.Quad(seat+up*.47f,dir*1.9f,-bank*.53f,up,3,0);
+    mesh.Quad(seat+up*.75f+bank*.24f,dir*1.9f,up*.42f,-bank,3,0);
+    for(int k=-1;k<=1;k+=2)mesh.Box(seat+dir*(k*.7f)+up*.23f,V(.14f,.46f,.14f),2);
+   }
+  }
   // Park plantings follow the polygons; leave the mapped waterways open.
   foreach(var item in lawns){
    Bounds box=item.Item2;
-   int attempts=Mathf.Clamp((int)(box.size.x*box.size.z/650),3,220);
+   int attempts=Mathf.Clamp((int)(box.size.x*box.size.z/260),4,770);
    for(int i=0;i<attempts;i++){
     Vector3 p=V(Random.Range(box.min.x,box.max.x),0,Random.Range(box.min.z,box.max.z));
     if(!Inside(item.Item1,p,0)||Driveable(p,-1)||BuildingAt(p,1))continue;
     bool wet=false;
     foreach(var lake in water)if(lake.Item2.Contains(p)&&Inside(lake.Item1,p,0)){wet=true;break;}
-    if(!wet)Plant(p,true);
+    if(wet)continue;
+    Plant(p,true);
+    // Group tree canopies along the canal while retaining broad open lawns.
+    if(Mathf.PerlinNoise(p.x*.021f+14,p.z*.021f+9)<.53f)continue;
+    var q=p+V(3.45f,0,-3.16f);
+    if(Inside(item.Item1,q,0)&&!Driveable(q,-1)&&!BuildingAt(q,1)&&!water.Exists(w=>w.Item2.Contains(q)&&Inside(w.Item1,q,0)))Plant(q,false);
    }
   }
   yield return null;

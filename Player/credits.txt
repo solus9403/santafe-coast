@@ -60,3 +60,11 @@ https://polyhaven.com/a/kloppenheim_06_puresky
 
 All trademarks and vehicle design rights belong to their respective owners.
 Unity runtime and dependencies are subject to their own terms.
+
+SONGDO VISUAL REFERENCES
+G Tower panorama and park architecture (reference only, no photo files distributed)
+https://tong.visitkorea.or.kr/cms/resource/47/2512847_image2_1.jpg
+https://k-studio.kr/posting/ko/k-tour_100/071-080/img/l070-incheon-songdo-g-tower-observatory_02.jpg
+https://kiramonthly.com/2406
+https://www.kpf.com/project/convensia-convention-center
+Adapted OSM data also includes signal locations, building levels, heights and heritage areas.

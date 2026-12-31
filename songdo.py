@@ -76,6 +76,9 @@ def number(s):
 landmarks = {"228781845": 1, "700679282": 2, "312895052": 3, "313555557": 4, "314752454": 5}
 widths = {"secondary": 12, "primary": 13, "trunk": 13, "tertiary": 10, "residential": 8, "service": 7,
           "secondary_link": 7, "primary_link": 7, "tertiary_link": 7}
+# Use mapped sites to identify the traditional courtyard buildings.
+heritage = [Polygon(ways[k]).buffer(0) for k in ("384282248", "1035501454") if k in ways]
+landmarks.update({"1035289826":6, "314426413":7, "1037031097":7})
 for w in data.iter("way"):
     i = w.get("id")
     pts, t = ways[i], tags(w)
@@ -102,6 +105,10 @@ for w in data.iter("way"):
         height = number(t.get("height")) or number(t.get("building:levels")) * 3.3
         if not height: height = 64 if t["building"]=="apartments" else 11 + int(i)%6*3.1
         if landmarks.get(i)==2:height=21
+        if any(site.contains(poly.representative_point()) for site in heritage) and poly.area<5500:
+            landmarks[i]=8
+            height=number(t.get("height")) or 5.2
+        if landmarks.get(i)==6:height=14
         for shape in parts(poly,"Polygon"):
             if shape.area>20:
                 emit("b",orient(shape.simplify(.55)).exterior.coords,round(height*10),landmarks.get(i,0))
@@ -131,6 +138,13 @@ if platforms:
     pack("H", 0)
     counts["platforms"] = len(platforms)
 
+signals=[nodes[n.get("id")] for n in data.iter("node")
+         if tags(n).get("highway")=="traffic_signals" and bounds.contains(Point(nodes[n.get("id")]))]
+if signals:
+    pack("cHHB", b"l",len(signals),0,0)
+    out.extend(np.rint(np.asarray(signals)*10).astype("<i2").tobytes())
+    pack("H",0)
+    counts["signals"]=len(signals)
 text = ("Songdo street and footprint data © OpenStreetMap contributors, ODbL 1.0\n"
         "https://www.openstreetmap.org/copyright\n"
         "https://opendatacommons.org/licenses/odbl/1-0/\n"

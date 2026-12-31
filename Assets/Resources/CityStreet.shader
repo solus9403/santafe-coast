@@ -45,7 +45,7 @@ Shader "City/Street" {
   }else if(kind<4.5){
    base=half3(.115,.105,.089)*(.72+.27*step(.5,frac(p.x*14)));
   }else if(kind<5.5){
-   base=tex2D(_Grass,uv*.35).rgb*half3(.54,.83,.38);
+   base=tex2D(_Grass,uv*.35).rgb*half3(.62,.87,.41)*(.79+.36*tex2D(_MainTex,uv*.033).g);
   }else if(kind<6.5){
    float2 ridges=frac(uv*15)-.5;
    base=half3(.825,.61,.148)*(.8+.32*smoothstep(.04,.14,dot(ridges,ridges)));
@@ -59,7 +59,7 @@ Shader "City/Street" {
    float ripple=tex2D(_MainTex,uv*float2(.38,1.24)+flow).r+tex2D(_MainTex,uv*float2(.62,.37)-flow.yx).g-1;
    float3 eye=normalize(_WorldSpaceCameraPos-p);
    float reflection=pow(1-saturate(eye.y),4);
-   base=lerp(half3(.054,.27,.315),half3(.54,.72,.83),saturate(reflection+.33*ripple));
+   base=lerp(half3(.026,.147,.172),half3(.54,.72,.83),saturate(reflection+.33*ripple));
    base+=half3(.86,.84,.67)*pow(saturate(dot(reflect(-_CoastSun,normalize(float3(.22*ripple,1,.17*ripple))),eye)),80);
   }else if(kind>12.5){
    base=lerp(half3(.96,.9,.76),half3(.98,.28,.043),step(.5,frac((p.x-p.z)*1.5+p.y)));
@@ -74,7 +74,33 @@ Shader "City/Street" {
    float2 atlas=float2(.005+.99*i.info.x,(i.info.w+.017+.966*i.info.y)*.0625);
    c=tex2D(_Signs,atlas).rgb*(.94+.1*sun-.11*_Darkness);
   }
-  float fog=1-exp(-length(_WorldSpaceCameraPos-p)*.0025);
+  if(kind>13.5 && kind<14.5){
+   float phase=fmod(_Time.y+20*i.info.w,40);
+   float lens=floor(i.info.x*3);
+   float lit=1-step(.5,abs(lens-(phase<16?2:(phase<19?1:0))));
+   float2 pt=float2(frac(i.info.x*3),i.info.y)-.5;
+   half3 bulb=lens<.5?half3(1,.038,.009):(lens<1.5?half3(1,.53,.008):half3(.01,1,.37));
+   c=half3(.027,.031,.035)+bulb*(.068+lit*1.42)*(1-smoothstep(.29,.355,length(pt)));
+  }else if(kind>14.5 && kind<15.5){
+   float planks=frac((p.x+p.z*.53)*5.6);
+   c=half3(.58,.419,.29)*(.73+.5*grain)*(.71+.29*smoothstep(.02,.084,planks))*_CoastTint;
+  }else if(kind>15.5){
+   c=half3(.125,.156,.19)*(.92+.18*cos(21*(p.x+p.z))+.32*grain)*_CoastTint;
+  }
+  if(i.info.w>98.5){
+   half4 region=tex2D(_SongdoMap,(p.xz+float2(1000,800))/2400);
+   half3 lawn=half3(.25,.409,.155)*(.65+.65*tex2D(_Grass,p.xz*.064).g);
+   half3 under=lerp(c,lawn*_CoastTint,region.a);
+   under=lerp(under,half3(.066,.238,.28)*_CoastTint,region.b);
+   c=lerp(under,half3(.227,.249,.262)*_CoastTint,region.r);
+  }
+  if(kind>16.5){
+   clip(length(_WorldSpaceCameraPos-p)-186);
+   float2 uvLeaf=i.info.xy-.5;
+   clip(.242-dot(uvLeaf,uvLeaf));
+   c=half3(.135,.29,.105)*(.79+.48*i.info.y+.23*grain.g)*_CoastTint;
+  }
+  float fog=1-exp(-length(_WorldSpaceCameraPos-p)*.00072);
   return half4(CoastGrade(lerp(c,unity_FogColor.rgb,fog)),1);
  }
  ENDCG

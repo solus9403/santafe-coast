@@ -203,6 +203,7 @@ public partial class Drive:MonoBehaviour{
  var keys="paint trim dark silver light red glass tire leather moss cyan screen".Split(' ');var colors="777f70 242629 101115 bfc4c8 efffff ff2535 253343 18191b 353237 c2c2ac 53eee0 151b29".Split(' ');
  for(int i=0;i<keys.Length;i++){var m=M(keys[i],colors[i],i==6?.94f:i==3?.82f:.29f);if(i==3||i==6)m.SetFloat("_Metallic",.52f);if(i==4||i==5||i==10){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",m.color);}}
  city=!(Application.absoluteURL.Contains("coast=1")||Application.absoluteURL.Contains("test=sea"));
+ if(city){cam.farClipPlane=2900;RenderSettings.fogDensity=.00065f;}
  Shader.SetGlobalFloat("_City",city?1:0);
  Landscape();foreach(string k in new[]{"led","marker","lens","stop","brake","street","instruments"})mats[k]=new Material(Resources.Load<Shader>("Lamp"));
  M("tyrewall","222329",.19f);
@@ -348,7 +349,7 @@ public partial class Drive:MonoBehaviour{
  foreach(var part in groups)if(part.Key!="shell"&&part.Key!="door")
  foreach(var renderer in part.Value.GetComponentsInChildren<Renderer>(true))
  renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
- var distances=new float[32];distances[13]=680;distances[14]=144;distances[12]=95;distances[9]=76;distances[10]=city?80:112;
+ var distances=new float[32];distances[13]=city?2600:680;distances[14]=city?395:144;distances[12]=95;distances[9]=76;distances[10]=city?215:112;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
  if(obj.name=="Granite")obj.layer=9;
  if(obj.name=="Shoreline"||obj.name=="Bluff"||obj.name=="Breakwater")
@@ -373,6 +374,9 @@ public partial class Drive:MonoBehaviour{
  if(web&&Application.absoluteURL.Contains("test=paint")){
  if(Application.absoluteURL.Contains("test=paint-open"))hinge.localRotation=Quaternion.Euler(0,48,0);
  walker=car.position+V(-3.45f,0,.25f);look=90;pitch=13;Refinish(activeCar,1);freeLook=false;
+ if(url.Contains("rearview")){walker=car.position+V(0,0,-5.9f);look=0;pitch=11;}
+ if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
+ if(url.Contains("parkview")){walker=V(173,116,1396);look=182;pitch=14;}
  }
 
  if(web&&Application.absoluteURL.Contains("test=close"))StartCoroutine(CloseCheck());
@@ -966,6 +970,7 @@ public partial class Drive:MonoBehaviour{
  chasePitch=Mathf.Clamp(chasePitch-my,-10,55);
  if(Input.GetKeyDown(KeyCode.F))chaseYaw=chasePitch=0;
  }
+ if(city)cam.nearClipPlane=walker.y>50&&mode==3?3f:mode==3&&!moving?.16f:.035f;
  cam.fieldOfView=mode==2?75:mode==1?53:mode==3?68:42;
  if(mode==3){
  cam.transform.position=walker+Vector3.up*(1.61f+.016f*Mathf.Sin(steps));

@@ -82,3 +82,11 @@ WebGL 2와 DecompressionStream을 지원하는 데스크톱 브라우저에서 [
 직접 작성한 코드는 [MIT](LICENSE), Shadowline 기반 부품은 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Poly Haven 환경 텍스처는 CC0입니다. 상표와 차량 디자인 권리는 각 권리자에게 있습니다. 재배포할 때 [에셋 출처와 변경 내역](Player/credits.txt)을 보존하세요.
 
 송도 지도 데이터 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). 도로, 건물 윤곽 등을 추출하고 단순화한 [지도 데이터](Assets/Resources/Songdo.txt)에도 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)이 적용됩니다.
+
+### 송도 원경과 외장 점검
+
+송도 웹 버전은 도로와 건물을 최대 2.6km, 가로 시설을 395m, 수목을 215m까지 표시합니다. 카메라의 원거리 절단면은 2.9km입니다. 지도 자체의 범위는 기존과 같습니다. OSM 건물 윤곽, 높이와 층수를 사용하고 누락된 높이나 세부 입면은 추정했습니다. 지도상의 신호 지점을 도로 진행 방향에 투영하고 게임 시간에 맞춰 교차 방향으로 점등합니다. 실제 신호 운영 정보는 사용하지 않습니다.
+
+- `?test=paint&car=tucson&rearview`에서 색을 바꾸며 테일게이트를 확인할 수 있습니다.
+- `?test=paint&parkview`는 G타워 부근 상공에서 수로 방향을 바라보는 원경 확인용입니다.
+- `?test=paint&signalview`는 신호등 점등 점검용입니다.
