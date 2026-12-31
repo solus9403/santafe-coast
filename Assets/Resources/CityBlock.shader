@@ -1,5 +1,5 @@
 Shader "City/Facade" {
- Properties{_MainTex("Grain",2D)="white"{}}
+ Properties{ _MainTex("Stone grain",2D)="white"{} }
  SubShader { Tags {"RenderType"="Opaque" "Queue"="Geometry+35"}
  Pass{
  CGPROGRAM
@@ -10,34 +10,67 @@ Shader "City/Facade" {
  #include "CoastLight.cginc"
  #include "CoastNoise.cginc"
  sampler2D _MainTex;
- struct O {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 norm:TEXCOORD1;};
- O vert(appdata_base v){
- O o;o.pos=UnityObjectToClipPos(v.vertex);o.norm=UnityObjectToWorldNormal(v.normal);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;return o;}
+ struct O{float4 pos:SV_POSITION;float3 world:TEXCOORD0;half3 norm:TEXCOORD1;float4 info:TEXCOORD2;};
+ O vert(appdata_full v){
+  O o;o.pos=UnityObjectToClipPos(v.vertex);o.world=mul(unity_ObjectToWorld,v.vertex).xyz;
+  o.norm=UnityObjectToWorldNormal(v.normal);o.info=v.texcoord;return o;
+ }
  half4 frag(O i):SV_Target{
- float3 p=i.world,n=i.norm;
- float2 uv=float2(dot(p.xz,abs(n.zx)),p.y);
- float seed=coastHash(floor(p.xz*abs(n.xz)*2));
- float2 grid=uv/float2(1.65+seed,3.35);grid.y-=.25;
- float2 f=frac(grid),border=min(f,1-f);
- float aa=min(.12,max(fwidth(grid.x),fwidth(grid.y))*.46);
- float lit=coastHash(floor(grid)+seed*14);
- float shop=1-step(4.2,p.y);
- float margin=min(border.x-.046,border.y-lerp(.133,.057,shop));
- float pane=smoothstep(-aa-.002,aa+.002,margin)*(1-abs(n.y));
- half3 wall=lerp(half3(.37,.42,.49),half3(.82,.78,.69),seed);
- wall*=.73+.45*tex2D(_MainTex,uv*.15).r;
- wall*=.62+.38*saturate(dot(n,_CoastSun));
- float3 view=normalize(_WorldSpaceCameraPos-p);
- float sky=smoothstep(-.12,.68,-view.y+.12*lit);
- half3 glass=lerp(half3(.085,.145,.19),half3(.54,.69,.78),sky)*(.76+.25*lit);
- float blind=smoothstep(.58,.61,lit)*(1-step(.72,f.y));
- half3 warm=lerp(half3(1,.68,.35),half3(.59,.85,1),seed);
- float signBand=shop*smoothstep(3.18,3.22,p.y)*(1-step(3.91,p.y));
- half3 c=lerp(wall,glass,pane)*_CoastTint;
- c+=warm*pane*(.09+_Darkness*.75)*max(shop*.77,blind);
- c=lerp(c,lerp(half3(.07,.32,.31),half3(.76,.28,.13),seed)*(.45+.5*step(.21,frac(uv.x*2.2))),signBand);
- float fog=1-exp(-length(_WorldSpaceCameraPos-p)*.0041);
- return half4(CoastGrade(lerp(c,unity_FogColor.rgb,fog)),1);
+  float3 p=i.world;
+  half3 n=i.norm;
+  float style=i.info.z,seed=i.info.w;
+  float3 delta=_WorldSpaceCameraPos-p;
+  float dist=length(delta);
+  float3 eye=delta/max(.01,dist);
+  float2 uv=float2(dot(p.xz,float2(-n.z,n.x)),p.y);
+  // Curtain wall, masonry, punched concrete or ribbon glass, plus shops below.
+  float store=step(3.5,style)*(1-step(4.5,style));
+  float brick=step(.5,style)*(1-step(1.5,style));
+  float ribbon=step(2.5,style)*(1-step(3.5,style));
+  float stone=step(1.5,style)*(1-step(2.5,style));
+  float2 grid=uv/float2(1.45+.64*seed+.63*stone,3.35);
+  grid.y=(p.y-4)/3.35;
+  grid.y=lerp(grid.y,(p.y-.04)/3.18,store);
+  float2 cell=frac(grid),edges=min(cell,1-cell);
+  float2 aa=clamp(fwidth(grid)*.54,.002,.24);
+  float2 frame=float2(.022+.116*brick+.12*stone,.047+.095*brick+.12*stone+.105*ribbon);
+  float2 hole=smoothstep(frame-aa,frame+aa,edges);
+  float pane=hole.x*hole.y*(1-abs(n.y))*(1-step(4.5,style));
+  float occupied=coastHash(floor(grid)+seed*35);
+  float sun=saturate(dot(n,_CoastSun));
+  float grit=tex2D(_MainTex,uv*.16).r;
+  half3 wall=lerp(half3(.33,.4,.45),half3(.79,.775,.69),saturate(seed*.67+stone*.46));
+  wall=lerp(wall,lerp(half3(.46,.225,.147),half3(.6,.42,.32),seed),brick);
+  // Staggered brick joints disappear before their pitch becomes subpixel.
+  float2 brickGrid=uv*float2(3.6,10);
+  brickGrid.x+=.5*frac(floor(brickGrid.y)*.5)*2;
+  float joint=min(frac(brickGrid.x),frac(brickGrid.y));
+  float mortar=brick*(1-smoothstep(.04,.1,joint))*(1-smoothstep(.12,.66,aa.y*32));
+  wall=lerp(wall,half3(.705,.66,.602),mortar);
+  wall*=(.76+.47*grit)*(.57+.48*sun);
+  float bevel=min(edges.x-frame.x,edges.y-frame.y);
+  float trim=1-smoothstep(.006,.034+aa.x,abs(bevel));
+  wall*=1-.41*trim;
+  // Recessed sill, floor shadow, mullions and partial venetian blinds.
+  float recess=smoothstep(.0,.083,min(cell.x-frame.x,1-cell.y-frame.y));
+  float mullion=1-smoothstep(.01,.018+aa.x,abs(cell.x-.5));
+  float horizon=smoothstep(-.13,.46,-eye.y+.1*occupied);
+  float skyStrip=saturate(.35+.58*seed+.08*floor(frac(grid.x*.23)*3));
+  half3 glass=lerp(half3(.056,.115,.154),half3(.44,.64,.75),horizon)*skyStrip;
+  float reflection=1-saturate(dot(eye,n));
+  glass+=half3(.14,.19,.22)*reflection*reflection;
+  float blind=step(.52,occupied)*smoothstep(.98-occupied*.61,1-occupied*.61,cell.y);
+  glass=lerp(glass,half3(.37,.41,.44),blind*.67);
+  glass*=.75+.25*recess;
+  float floorLip=smoothstep(.16,.19,cell.y);
+  float light=max(store*.8,step(.65,occupied)*(.65+.33*blind));
+  half3 warm=lerp(half3(.99,.73,.41),half3(.7,.84,.94),frac(occupied*9.3));
+  half3 c=lerp(wall,glass,pane)*_CoastTint;
+  c+=warm*light*pane*(.055+.735*_Darkness)*lerp(.35,1,floorLip);
+  c*=1-.46*mullion*pane*step(.5,style)*(1-smoothstep(.014,.09,aa.x));
+  c*=.69+.31*smoothstep(0,1.3,p.y);
+  float fog=1-exp(-dist*.0025);
+  return half4(CoastGrade(lerp(c,unity_FogColor.rgb,fog)),1);
  }
  ENDCG
  }

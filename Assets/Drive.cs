@@ -6,10 +6,26 @@ public partial class Drive:MonoBehaviour{
  public Shader shader,sky;
  Renderer dashFull,dashGlass;
  Camera cam;Transform car;Dictionary<string,Transform> groups=new();Dictionary<string,Material> mats=new();
- string[] hex="c2ac88 f9f8f4 b8bec4 53575d 17191c 776c62 777f70 e8e6df 494c52 514f4b".Split(' ');
- string[] names="Baja Sand|Creamy White Pearl|Quantum Silver Pearl|Ecotronic Gray Pearl|Abyss Black Pearl|Mudstone Gray Metallic|Agave Green Metallic|Creamy White Matte|Ecotronic Gray Matte|Meshy Original".Split('|');
- double[] spin=new double[4];Vector3 walker= new Vector3(-3.25f,0,3.42f);float look=141,pitch=9,head=0,nod=10,steps;
- int paint=6,mode=3;float v,yaw,turn,angle=138,height=12,zoom=6.6f;
+ const int FleetSize=4;
+ readonly Transform[] cars=new Transform[FleetSize],hinges=new Transform[FleetSize];
+ readonly Dictionary<string,Transform>[] rigs=new Dictionary<string,Transform>[FleetSize];
+ readonly Material[] paints=new Material[FleetSize];
+ readonly double[,] wheelSpin=new double[FleetSize,4];
+ readonly Transform[,] wheels=new Transform[FleetSize,4];
+ readonly int[] paintIndex={6,6,0,0};
+ readonly float[] bay={0,-4.8f,-9.6f,4.8f};
+ readonly string[] model={"SANTA FE","TUCSON","GV80","ELECTRA E7"};
+ readonly string[] koreanModel={"싼타페","투싼","GV80","일렉트라 E7"};
+ // Exterior half extents in metres. Wheelbase, track and rolling radius come from each rig.
+ readonly float[] halfWidth={.95f,.9525f,.9875f,.955f};
+ readonly float[] halfLength={2.415f,2.35f,2.47f,2.425f};
+ int activeCar;
+ Transform cluster;
+ Vector3 driverEye,doorStep;
+ float wheelbase,rearOffset;
+ int paint=>paintIndex[activeCar];
+ Vector3 walker;float look=180,pitch=9,head=0,nod=10,steps;
+ int mode=3;float v,yaw,turn,angle=138,height=12,zoom=6.6f;
  Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
  Color C(string s){ColorUtility.TryParseHtmlString("#"+s,out var c);return c;}
  Material M(string k,string h=null,float gloss=.16f){
@@ -275,8 +291,16 @@ public partial class Drive:MonoBehaviour{
  var glass=panes.AddComponent<MeshRenderer>();glass.sharedMaterial=new Material(Resources.Load<Shader>("Windows"));glass.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
  }
  cam.nearClipPlane=.035f;
- BuildTucson();
+ cars[0]=car;rigs[0]=groups;hinges[0]=hinge;paints[0]=M("shadow");
+ yield return BuildFleet();
  BuildCluster();
+ for(int i=0;i<FleetSize;i++){
+  foreach(var part in rigs[i])if(part.Key.StartsWith("wheel")){
+   int index=(part.Key.EndsWith("F")?0:2)+(part.Value.localPosition.x>0?1:0);
+   wheels[i,index]=part.Value;
+  }
+  Refinish(i,paintIndex[i]);
+ }
  SetHour(14);
  if(groups.TryGetValue("glimpse",out var glimpse)){
  dashGlass=glimpse.GetComponentInChildren<Renderer>();
@@ -324,7 +348,7 @@ public partial class Drive:MonoBehaviour{
  foreach(var part in groups)if(part.Key!="shell"&&part.Key!="door")
  foreach(var renderer in part.Value.GetComponentsInChildren<Renderer>(true))
  renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
- var distances=new float[32];distances[13]=255;distances[14]=144;distances[12]=95;distances[9]=76;distances[10]=city?80:112;
+ var distances=new float[32];distances[13]=680;distances[14]=144;distances[12]=95;distances[9]=76;distances[10]=city?80:112;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
  if(obj.name=="Granite")obj.layer=9;
  if(obj.name=="Shoreline"||obj.name=="Bluff"||obj.name=="Breakwater")
@@ -336,18 +360,23 @@ public partial class Drive:MonoBehaviour{
  if(!web){probe=new GameObject().AddComponent<ReflectionProbe>();probe.mode=UnityEngine.Rendering.ReflectionProbeMode.Realtime;probe.refreshMode=UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;probe.size=Vector3.one*600;probe.cullingMask=~(1<<8);probe.resolution=256;probe.transform.position=V(0,1.3f,0);
  probe.timeSlicingMode=UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.IndividualFaces;
  capture=probe.RenderProbe();}
- if(Application.absoluteURL.Contains("tucson=1"))SelectCar(true,false);
+ ResetParking();
+ var url=Application.absoluteURL;
+ int testCar=url.Contains("tucson=1")||url.Contains("car=tucson")?1:
+             url.Contains("gv80=1")||url.Contains("car=gv80")?2:
+             url.Contains("e7=1")||url.Contains("car=e7")?3:0;
+ if(url.Contains("test=paint")||url.Contains("test=close"))SelectCar(testCar);
  ready=true;cam.enabled=true;CoastStage("render");yield return null;yield return null;CoastStage("ready");
  if(web&&Application.absoluteURL.Contains("test=sea")){
  walker=V(-4.5f,0,0);look=-65;pitch=7;
  }
  if(web&&Application.absoluteURL.Contains("test=paint")){
  if(Application.absoluteURL.Contains("test=paint-open"))hinge.localRotation=Quaternion.Euler(0,48,0);
- walker=car.position+V(-3.65f,0,.25f);look=90;pitch=13;paint=1;freeLook=false;
+ walker=car.position+V(-3.45f,0,.25f);look=90;pitch=13;Refinish(activeCar,1);freeLook=false;
  }
 
  if(web&&Application.absoluteURL.Contains("test=close"))StartCoroutine(CloseCheck());
- if(web&&Application.absoluteURL.Contains("test=drive"))StartCoroutine(RoadCheck());
+ if(web&&(url.Contains("test=drive")||url.Contains("test=enter")))StartCoroutine(RoadCheck(testCar,url.Contains("test=drive")));
  if(System.Environment.GetEnvironmentVariable("COAST_TEST")=="1"){
  long env=0,vehicle=0;foreach(var obj in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)){
  if(!obj.sharedMesh||!obj.gameObject.activeInHierarchy)continue;
@@ -360,10 +389,152 @@ public partial class Drive:MonoBehaviour{
  Transform hinge;
  bool moving;
  float shade;
- bool Near(){var q=car.InverseTransformPoint(walker);return q.x< -1&&q.x> -2.45f&&q.z> -1.08f&&q.z<1.04f;}
+ // One palette drives native paint, WebGL swatches and body materials.
+ readonly struct Finish {
+  public readonly string hex,name,ko;
+  public readonly bool matte,original,solid;
+  public Finish(string rgb,string name,string ko,bool solid=false){
+   hex=rgb;this.name=name;this.ko=ko;this.solid=solid;
+   matte=name.EndsWith(" Matte");original=name=="Meshy Original";
+  }
+ }
+ readonly Finish[][] palettes={
+  new Finish[]{
+   new("c2ac88","Baja Sand","바하 샌드"),
+   new("f9f8f4","Creamy White Pearl","크리미 화이트 펄"),
+   new("b8bec4","Quantum Silver Pearl","퀀텀 실버 펄"),
+   new("53575d","Ecotronic Gray Pearl","에코트로닉 그레이 펄"),
+   new("17191c","Abyss Black Pearl","어비스 블랙 펄"),
+   new("776c62","Mudstone Gray Metallic","머드스톤 그레이 메탈릭"),
+   new("777f70","Agave Green Metallic","아가베 그린 메탈릭"),
+   new("e8e6df","Creamy White Matte","크리미 화이트 매트"),
+   new("494c52","Ecotronic Gray Matte","에코트로닉 그레이 매트"),
+   new("514f4b","Meshy Original","Meshy 원본")
+  },
+  new Finish[]{
+   new("e6e5e9","Serenity White Pearl","세레니티 화이트 펄"),
+   new("abadac","Shimmering Silver Metallic","쉬머링 실버 메탈릭"),
+   new("8e867e","Goyo Copper Pearl","고요 카퍼 펄"),
+   new("53534c","Driftwood Gray Metallic","드리프트우드 그레이 메탈릭"),
+   new("464847","Ecotronic Gray Pearl","에코트로닉 그레이 펄"),
+   new("18191a","Phantom Black Pearl","팬텀 블랙 펄"),
+   new("562617","Red Rock Orange Matte","레드록 오렌지 매트"),
+   new("4e4e46","Driftwood Gray Matte","드리프트우드 그레이 매트")
+  },
+  new Finish[]{
+   new("f4f4f4","Uyuni White","우유니 화이트"),
+   new("aeaa9e","Seychelles Beige","세이셸 베이지"),
+   new("777777","Savile Silver","세빌 실버"),
+   new("272c32","Makalu Gray","마칼루 그레이"),
+   new("141414","Vik Black","비크 블랙"),
+   new("2f3b48","Ceres Blue","세레스 블루"),
+   new("0b3a4a","Tromso Green","트롬소 그린"),
+   new("1d2823","Cardiff Green","카디프 그린"),
+   new("5e676c","Bering Blue","베링 블루"),
+   new("f2f2f2","Matterhorn White Matte","마테호른 화이트 매트"),
+   new("2d323a","Makalu Gray Matte","마칼루 그레이 매트"),
+   new("333f4e","Ceres Blue Matte","세레스 블루 매트"),
+   new("283f3e","Brunswick Green Matte","브런즈윅 그린 매트")
+  },
+  new Finish[]{
+   new("bbc1ad","Zhijing Green","지징 그린"),
+   new("efdfef","Danmu Pink","덴무 핑크",true),
+   new("989f86","Gilded Green","골드 그린"),
+   new("1e1e1e","Pine Ink","송연 블랙"),
+   new("d9dad4","Satin Silver","새틴 실버"),
+   new("e8e8de","Golden Sand Beige","골드 베이지"),
+   new("485967","Distant Mountain Blue","위안산 블루")
+  }
+ };
+ void Refinish(int id,int index){
+  if(index<0||index>=palettes[id].Length)return;
+  paintIndex[id]=index;
+  var finish=palettes[id][index];
+  var tint=C(finish.hex);
+  void Tint(Material m){
+   m.SetColor("_Tint",tint);
+   m.SetFloat("_Apply",finish.original?0:1);
+   m.SetFloat("_Matte",finish.matte?1:0);
+   if(id!=0)m.SetFloat("_Metallic",finish.solid?0:1);
+  }
+  Tint(paints[id]);
+  if(id!=0)return;
+  Tint(M("solid"));
+  var trim=M("paint");trim.color=tint;
+  trim.SetFloat("_Glossiness",finish.matte?.29f:.85f);
+  trim.SetFloat("_Metallic",finish.matte?.14f:.32f);
+ }
+ // Compare in each parked car's own frame, including after a turn.
+ float DoorDistance(int id){
+  var q=cars[id].InverseTransformPoint(walker);
+  float side=-q.x-halfWidth[id],door=q.z-(hinges[id].localPosition.z-.67f);
+  if(side<0||side>1.56f||Mathf.Abs(door)>.93f)return float.PositiveInfinity;
+  return side*side+door*door;
+ }
+ bool Near()=>mode==3&&DoorDistance(activeCar)<float.PositiveInfinity;
+ void FocusDoor(){
+  if(mode!=3||moving)return;
+  int closest=activeCar;
+  float best=float.PositiveInfinity;
+  for(int id=0;id<FleetSize;id++){
+   float d=DoorDistance(id);
+   if(d<best){closest=id;best=d;}
+  }
+  if(closest!=activeCar)SelectCar(closest);
+ }
+ void SelectCar(int id){
+  if(moving||mode!=3)return;
+  activeCar=id;
+  car=cars[id];groups=rigs[id];hinge=hinges[id];
+  car.gameObject.SetActive(true);
+  yaw=car.eulerAngles.y;v=turn=0;highBeam=false;
+  rearOffset=-wheels[id,2].localPosition.z;
+  wheelbase=wheels[id,0].localPosition.z+rearOffset;
+  var steering=groups["steer"].localPosition;
+  driverEye=steering+V(0,.363f,-.59f);
+  doorStep=V(-halfWidth[id]-.73f,0,hinge.localPosition.z-1.564f);
+  cluster.SetParent(car,false);
+  // The E7 binnacle is below the top of the rim. Other readouts sit above it.
+  bool compact=id==3;
+  cluster.localScale=compact?V(.218f,.071f,1):V(.304f,.088f,1);
+  cluster.localPosition=steering+(compact?V(0,.055f,.091f):V(0,.222f,.175f));
+  lastDisplay=lightState=lastHUD=-1;
+  // Only parked poses are static. Refresh their scaled footprint matrices on swaps and reset.
+  int parked=0;
+  for(int i=0;i<FleetSize;i++){
+   if(i!=0)paints[i].SetFloat("_Active",i==id?1:0);
+   if(i==id)continue;
+   var scale=Matrix4x4.Scale(V(.95f/halfWidth[i],1,2.415f/halfLength[i]));
+   string key=parked==0?"_Parked":parked==1?"_ParkedB":"_ParkedC";
+   Shader.SetGlobalMatrix(key,scale*cars[i].worldToLocalMatrix);
+   parked++;
+  }
+ }
+ // Project both oriented body rectangles on each car's two axes.
+ bool Separated(int a,int b){
+  var local=cars[a].InverseTransformPoint(cars[b].position);
+  var f=cars[a].InverseTransformDirection(cars[b].forward);
+  float side=Mathf.Abs(f.x),along=Mathf.Abs(f.z);
+  return Mathf.Abs(local.x)>halfWidth[a]+halfWidth[b]*along+halfLength[b]*side+.05f||
+         Mathf.Abs(local.z)>halfLength[a]+halfLength[b]*along+halfWidth[b]*side+.05f;
+ }
+ bool Fits(){
+  if(city){
+   float pad=halfWidth[activeCar]+.08f;
+   var extent=car.forward*(halfLength[activeCar]-pad+.12f);
+   if(!Driveable(car.position,pad)||!Driveable(car.position-extent,pad)||!Driveable(car.position+extent,pad))return false;
+  }
+  for(int i=0;i<FleetSize;i++){
+   if(i==activeCar||(cars[i].position-car.position).sqrMagnitude>36)continue;
+   if(!Separated(activeCar,i)&&!Separated(i,activeCar))return false;
+  }
+  return true;
+ }
  bool Safe(Vector3 p){if(city)return Driveable(p,.18f);var dir=p-V(310,0,0);float r=dir.magnitude-Offset(Mathf.Atan2(dir.z,-dir.x));return r>101.85f&&r<113.72f;}
  void EnterExit(){
+ FocusDoor();
  if(moving||Mathf.Abs(v)>.1f||(mode==3&&!Near()))return;
+ if(!ClearStep(car.TransformPoint(doorStep)))return;
  StartCoroutine(Transfer(mode==3));
  }
  float Ease(float t,float a,float b){return Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));}
@@ -372,14 +543,13 @@ public partial class Drive:MonoBehaviour{
  IEnumerator Transfer(bool enter){
  moving=true;v=0;
  if(web)foreach(var pair in groups)if(pair.Key.StartsWith("wheel"))pair.Value.gameObject.SetActive(true);
- var eye=V(-.41f,1.415f,-.292f);
+ var eye=driverEye;
  if(!enter&&mode!=2){
  for(float u=0;u<1;u+=Time.deltaTime*4){shade=Ease(u,0,1);yield return null;}
  mode=2;cam.transform.SetPositionAndRotation(car.TransformPoint(eye),car.rotation*Quaternion.Euler(nod,head+4,0));cam.fieldOfView=75;
  for(float u=0;u<1;u+=Time.deltaTime*4){shade=1-Ease(u,0,1);yield return null;}shade=0;}
- var outside=V(-1.68f,1.61f,-.69f);
+ var outside=doorStep+Vector3.up*1.61f;
  var foot=car.TransformPoint(V(outside.x,0,outside.z));
- if(!enter&&!Safe(foot)){moving=false;yield break;}
  var origin=enter?car.InverseTransformPoint(cam.transform.position):outside;
  var start=enter?Quaternion.Inverse(car.rotation)*cam.transform.rotation:Quaternion.Euler(18,58,0);
  var end=enter?Quaternion.Euler(10,4,0):Quaternion.Inverse(car.rotation)*cam.transform.rotation;
@@ -392,7 +562,7 @@ public partial class Drive:MonoBehaviour{
  hinge.localRotation=Quaternion.Euler(0,open*68,0);
  var pos=Vector3.Lerp(origin,outside,align);
  if(t>.59f){
- pos=Curve(outside,V(-1.31f,1.58f,.09f),V(-.525f,1.17f,.045f),eye,u);
+ pos=Curve(outside,outside+V(.37f,-.03f,.78f),eye+V(-.115f,-.245f,.337f),eye,u);
  pos.y-=.064f*Mathf.Sin(u*Mathf.PI);}
  var rot=Quaternion.Slerp(start,Quaternion.Euler(21,55,0),align);
  rot=Quaternion.Slerp(rot,Quaternion.Euler(25,68,-6),Ease(t,.58f,1.43f));
@@ -406,14 +576,49 @@ public partial class Drive:MonoBehaviour{
  if(enter){mode=2;head=0;nod=10;}else{mode=3;walker=foot;steps=0;look=yaw+58;pitch=18;}
  moving=false;
  }
+ bool InsideVehicle(int id,Vector3 p){
+  var q=cars[id].InverseTransformPoint(p);
+  return Mathf.Abs(q.x)<halfWidth[id]+.27f&&Mathf.Abs(q.z)<halfLength[id]+.24f;
+ }
+ bool ClearStep(Vector3 p){
+  if(!Safe(p))return false;
+  for(int i=0;i<FleetSize;i++)if(InsideVehicle(i,p))return false;
+  return true;
+ }
+ Vector3 SlidePast(int id,Vector3 p){
+  if(!InsideVehicle(id,p))return p;
+  var vehicle=cars[id];
+  var q=vehicle.InverseTransformPoint(p);
+  var old=vehicle.InverseTransformPoint(walker);
+  if(Mathf.Abs(old.x)>=halfWidth[id]+.27f)q.x=Mathf.Sign(old.x)*(halfWidth[id]+.28f);
+  else q.z=Mathf.Sign(old.z)*(halfLength[id]+.25f);
+  return vehicle.TransformPoint(q);
+ }
  void Walk(Vector3 d){
- var obstacle=Other.InverseTransformPoint(walker+d);
- if(Mathf.Abs(obstacle.x)<1.22f&&Mathf.Abs(obstacle.z)<2.63f)return;
- var q=car.InverseTransformPoint(walker+d);
- if(Mathf.Abs(q.x)<1.22f&&q.z>-2.77f&&q.z<2.51f){
- var old=car.InverseTransformPoint(walker);
- if(Mathf.Abs(old.x)>=1.22f)q.x=Mathf.Sign(old.x)*1.22f;else q.z=old.z<0?-2.77f:2.51f;}
- var next=car.TransformPoint(q);if(Safe(next)){steps+=Vector3.Distance(next,walker)*6;walker=next;}
+  if(d.sqrMagnitude<1e-10f)return;
+  var next=walker+d;
+  for(int i=0;i<FleetSize;i++)next=SlidePast(i,next);
+  if(!ClearStep(next))return;
+  steps+=Vector3.Distance(next,walker)*6;
+  walker=next;
+  FocusDoor();
+ }
+ void ResetParking(){
+  mode=3;v=turn=yaw=steps=0;highBeam=false;
+  for(int id=0;id<FleetSize;id++){
+   var spot=city?V(bay[id],0,0):V(bay[id%2],0,id<2?0:-9);
+   cars[id].SetPositionAndRotation(spot,Quaternion.identity);
+   cars[id].gameObject.SetActive(true);
+   hinges[id].localRotation=Quaternion.identity;
+   rigs[id]["steer"].localRotation=Quaternion.identity;
+   for(int j=0;j<4;j++){
+    wheelSpin[id,j]=0;
+    wheels[id,j].localRotation=Quaternion.identity;
+    wheels[id,j].gameObject.SetActive(true);
+   }
+  }
+  SelectCar(0);
+  walker=V(-2.4f,0,city?11.5f:7.3f);look=180;pitch=city?5:9;
  }
  IEnumerator Movie(){
  yield return new WaitForSeconds(1);
@@ -442,8 +647,7 @@ public partial class Drive:MonoBehaviour{
 
  yield return new WaitForSeconds(1);Shot("Walk");yield return new WaitForSeconds(.6f);
  EnterExit();Debug.Assert(mode==3);
- for(int i=0;i<60;i++)Walk(V(0,0,-.055f));
- for(int i=0;i<26;i++)Walk(V(.055f,0,0));
+ ApproachForTest();
  look=90;pitch=12;yield return new WaitForSeconds(1);Shot("Door");
  yield return new WaitForSeconds(.6f);EnterExit();yield return new WaitForSeconds(1.42f);Shot("Open");Debug.Assert(moving&&Quaternion.Angle(hinge.localRotation,Quaternion.identity)>55);
  yield return new WaitForSeconds(.64f);Shot("Step");yield return new WaitUntil(()=>!moving);Debug.Assert(mode==2);auto=true;
@@ -454,7 +658,7 @@ public partial class Drive:MonoBehaviour{
  void Shot(string n)=>ScreenCapture.CaptureScreenshot(Path.GetFullPath(Application.dataPath+"/../../../"+n+"10.png"));
  // Measure real Unity frames over the same stationary and walking views.
  IEnumerator CloseCheck(){
- walker=car.position+V(-3.65f,0,.25f);look=90;pitch=13;
+ walker=car.position+V(-3.45f,0,.25f);look=90;pitch=13;
  yield return new WaitForSecondsRealtime(3);
  string report="";
  for(int pass=0;pass<2;pass++){
@@ -464,7 +668,7 @@ public partial class Drive:MonoBehaviour{
  float t=(float)(Time.realtimeSinceStartupAsDouble-start);
  if(pass==1){
  float phase=2*Mathf.PI*t/5;
- walker=car.position+V(-3.65f+1.3f*Mathf.Pow(Mathf.Sin(phase),2),0,.25f+2.5f*Mathf.Sin(phase));
+ walker=car.position+V(-3.45f+1.3f*Mathf.Pow(Mathf.Sin(phase),2),0,.25f+2.5f*Mathf.Sin(phase));
  look=90+Mathf.Atan2(walker.z-.25f,car.position.x-walker.x)*Mathf.Rad2Deg;
  }
  yield return null;
@@ -474,19 +678,65 @@ public partial class Drive:MonoBehaviour{
  CoastStage("close "+report+" FPS "+Screen.width+"x"+Screen.height);
  }
  }
- IEnumerator RoadCheck(){
- walker=car.TransformPoint(V(-3.25f,0,3.42f));
+ void ApproachForTest(int id=0){
+ // Use the same two walking legs as a player starting at the parking entrance.
+ var target=cars[id].TransformPoint(V(-1.82f,0,hinges[id].localPosition.z-.75f));
+ var across=V(target.x-walker.x,0,0)/80;
+ for(int i=0;i<80;i++)Walk(across);
+ var forward=V(0,0,target.z-walker.z)/132;
+ for(int i=0;i<132;i++)Walk(forward);
+ }
+ IEnumerator RoadCheck(int id,bool drive){
  yield return new WaitForSeconds(.7f);
- for(int i=0;i<60;i++)Walk(V(0,0,-.055f));
- for(int i=0;i<26;i++)Walk(V(.055f,0,0));
+ ApproachForTest(id);
+ if(activeCar!=id||!Near()){CoastStage("approach-failed "+model[id]);yield break;}
  look=90;pitch=12;yield return new WaitForSeconds(.6f);
  EnterExit();yield return new WaitUntil(()=>!moving);
  if(mode!=2){CoastStage("entry-failed");yield break;}
- CoastStage("seated");var origin=car.position;auto=true;int first=Time.frameCount;
+ CoastStage("seated");
+ if(!drive)yield break;
+ if(city&&Application.absoluteURL.Contains("route=east")){
+  yield return CheckEastExit();
+  yield break;
+ }
+ var origin=car.position;auto=true;int first=Time.frameCount;
  yield return new WaitForSeconds(3);auto=false;
  float distance=Vector3.Distance(origin,car.position);
  CoastStage("drive "+mode+" "+distance+" "+v+" "+(Time.frameCount-first));
  demoStop=true;yield return new WaitForSeconds(2);demoStop=false;CoastStage("stopped "+v);
+ }
+ // Optional browser regression route. Follow the mapped eastern driveway
+ // through the same tyre, steering and collision code as manual input.
+ List<Vector3> route;
+ int waypoint;
+ float routeTurn;
+ IEnumerator CheckEastExit(){
+  float x=car.position.x;
+  route=new List<Vector3>();
+  for(int j=0;j<27;j++)route.Add(V(x,0,j));
+  for(int j=0;j<19;j++){
+   float a=Mathf.PI*j/36;
+   route.Add(V(x+11-11*Mathf.Cos(a),0,26+11*Mathf.Sin(a)));
+  }
+  for(float j=x+12;j<55;j++)route.Add(V(j,0,37));
+  for(int j=0;j<19;j++){
+   float a=Mathf.PI*j/36;
+   route.Add(V(55+8*Mathf.Sin(a),0,29+8*Mathf.Cos(a)));
+  }
+  for(int j=28;j>=-59;j--)route.Add(V(63,0,j));
+  waypoint=0;int first=Time.frameCount;float start=Time.time;
+  auto=true;
+  while(mode==2&&Time.time-start<36&&car.position.z> -49){
+   var rear=car.position-car.forward*rearOffset;
+   while(waypoint<route.Count-1&&(route[waypoint]-rear).sqrMagnitude<24)waypoint++;
+   var aim=car.InverseTransformDirection(route[waypoint]-rear);
+   float angle=Mathf.Atan2(2*wheelbase*aim.x,aim.sqrMagnitude)*Mathf.Rad2Deg;
+   routeTurn=Mathf.Clamp(angle*(1+.009f*v*v)/34,-1,1);
+   yield return null;
+  }
+  auto=false;route=null;
+  CoastStage((car.position.z< -48?"exit-ok ":"exit-failed ")+car.position+" "+(Time.frameCount-first)+" frames");
+  demoStop=true;yield return new WaitForSeconds(1);demoStop=false;
  }
  bool highBeam;
  float darkness;
@@ -573,6 +823,53 @@ public partial class Drive:MonoBehaviour{
  M("cyan").SetColor("_EmissionColor",C("32a5c9")*(.04f+.76f*darkness));
  var mirror=GetComponent<CoastMirror>();if(mirror)mirror.Invalidate();
  }
+ // Integrate the rear axle's arc. Split long frames so we cannot skip a curb or parked car.
+ float MoveCar(float distance,float curvature){
+  if(distance==0)return 0;
+  int count=Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(distance)/.55f));
+  float step=distance/count,delta=step*curvature,travel=0;
+  float chord=Mathf.Abs(delta)<.001f?step:step*Mathf.Sin(delta*.5f)/(delta*.5f);
+  for(int n=0;n<count;n++){
+   var before=car.position;
+   var rear=before-car.forward*rearOffset;
+   var forward=Quaternion.Euler(0,yaw+.5f*delta*Mathf.Rad2Deg,0)*Vector3.forward;
+   float nextYaw=yaw+delta*Mathf.Rad2Deg;
+   var rotation=Quaternion.Euler(0,nextYaw,0);
+   var next=rear+forward*chord+rotation*Vector3.forward*rearOffset;
+   if(!city){
+    var center=V(310,0,0);
+    var dir=next-center;
+    float offset=Offset(Mathf.Atan2(dir.z,-dir.x));
+    float radius=Mathf.Clamp(dir.magnitude,103.65f+offset,111.84f+offset);
+    if(radius!=dir.magnitude){
+     next=center+dir.normalized*radius;
+     v*=Mathf.Exp(-Time.deltaTime*4/count);
+    }
+   }
+   car.SetPositionAndRotation(next,rotation);
+   if(!Fits()){
+    car.SetPositionAndRotation(before,Quaternion.Euler(0,yaw,0));
+    v=0;break;
+   }
+   yaw=nextYaw;
+   travel+=city?step:Vector3.Dot(next-before,forward);
+  }
+  return travel;
+ }
+ void Roll(float travel,float curvature){
+  // The inner and outer wheels roll on different radii about one instantaneous centre.
+  for(int i=0;i<4;i++){
+   var wheel=wheels[activeCar,i];
+   if(web&&wheel.gameObject.activeSelf==(mode==2))wheel.gameObject.SetActive(mode!=2);
+   var hub=wheel.localPosition;
+   float along=1-hub.x*curvature,side=i<2?wheelbase*curvature:0;
+   float arc=travel*Mathf.Sqrt(along*along+side*side);
+   double spin=(wheelSpin[activeCar,i]+arc*Mathf.Rad2Deg/hub.y)%360;
+   wheelSpin[activeCar,i]=spin;
+   wheel.localRotation=Quaternion.AngleAxis(Mathf.Atan2(side,along)*Mathf.Rad2Deg,Vector3.up)*
+                       Quaternion.AngleAxis((float)spin,Vector3.right);
+  }
+ }
  void Update(){
  if(!ready)return;
  #if UNITY_WEBGL && !UNITY_EDITOR
@@ -585,21 +882,20 @@ public partial class Drive:MonoBehaviour{
  float mx=freeLook?Input.GetAxisRaw("Mouse X")*3.4f*sensitivity:0;
  float my=freeLook?Input.GetAxisRaw("Mouse Y")*3.4f*sensitivity:0;
  #endif
- if(web){
-  bool nearby=(Other.position-cam.transform.position).sqrMagnitude<6400;
-  if(Other.gameObject.activeSelf!=nearby)Other.gameObject.SetActive(nearby);
+ if(web)for(int i=0;i<FleetSize;i++){
+  if(i>0){
+   bool detailOn=i==activeCar||(cars[i].position-cam.transform.position).sqrMagnitude<64;
+   var dash=rigs[i]["cabin"].gameObject;
+   if(dash.activeSelf!=detailOn){dash.SetActive(detailOn);rigs[i]["steer"].gameObject.SetActive(detailOn);}
+  }
+  if(i==activeCar)continue;
+  bool nearby=(cars[i].position-cam.transform.position).sqrMagnitude<6400;
+  if(cars[i].gameObject.activeSelf!=nearby)cars[i].gameObject.SetActive(nearby);
  }
- if(mode==3&&!moving){
- var otherDoor=Other.InverseTransformPoint(walker);
- if(otherDoor.x< -1&&otherDoor.x> -2.45f&&Mathf.Abs(otherDoor.z)<1.06f)SelectCar(!isTucson,false);
- if(Lot(walker)){
- if(Input.GetKeyDown(KeyCode.Z))SelectCar(false,true);
- if(Input.GetKeyDown(KeyCode.X))SelectCar(true,true);
- }}
  if(dashFull){
  // Switch before the door opens. Hysteresis avoids oscillation at the boundary.
- bool detail=!isTucson&&(moving||mode==2||hinge.localRotation.w<.9999f)||
- (mode==3&&(walker-santa.position).sqrMagnitude<(dashFull.enabled?4.84f:4f));
+ bool detail=activeCar==0&&(moving||mode==2||hinge.localRotation.w<.9999f)||
+ (mode==3&&(walker-cars[0].position).sqrMagnitude<(dashFull.enabled?4.84f:4f));
  if(dashFull.enabled!=detail){dashFull.enabled=detail;dashGlass.enabled=!detail;}
  }
  if(moving)return;
@@ -608,26 +904,22 @@ public partial class Drive:MonoBehaviour{
  probe.transform.position=car.position+Vector3.up*1.3f;capture=probe.RenderProbe();}
  if(Input.GetKeyDown(KeyCode.H)&&darkness>.15f)highBeam=!highBeam;
  if(darkness<=.15f)highBeam=false;
- bool braking=demoStop||Input.GetKey(KeyCode.Space)||(v>0&&(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)));
+ bool braking=mode!=3&&(demoStop||Input.GetKey(KeyCode.Space)||(v>0&&(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow))));
  Cluster(braking);
- Shader.SetGlobalFloat("_ActiveTucson",isTucson?1:0);
+ Shader.SetGlobalFloat("_ActiveTucson",activeCar==0?0:1);
  Shader.SetGlobalVector("_MapPose",V(car.position.x,yaw*Mathf.Deg2Rad,car.position.z));
- int switches=Mathf.RoundToInt(hour*4)*16+(isTucson?8:0)+(highBeam?4:0)+(braking?2:0)+(v<-.05f?1:0);
+ int switches=Mathf.RoundToInt(hour*4)*32+activeCar*8+(highBeam?4:0)+(braking?2:0)+(v<-.05f?1:0);
  if(lightState!=switches){
  lightState=switches;
  Shader.SetGlobalFloat("_HighBeam",highBeam?1:0);
  Shader.SetGlobalFloat("_Braking",braking?1:0);
  Shader.SetGlobalFloat("_Reverse",v<-.05f?1:0);
- M("drl").SetColor("_EmissionColor",C("c8edff")*(.38f+.68f*darkness));
- M("projector").SetColor("_EmissionColor",C("e6f8ff")*(.06f+darkness*(isTucson&&highBeam?1.4f:.96f)));
- M("tail").SetColor("_EmissionColor",isTucson&&braking?C("ff3f24"):C("f20b10")*(.38f+.59f*darkness));
- M("reverse").SetColor("_EmissionColor",isTucson&&v<-.05f?Color.white:C("41454b"));
- M("media").SetColor("_EmissionColor",Color.white);
- M("marker").SetColor("_EmissionColor",!isTucson&&braking?C("ff3731"):Color.Lerp(C("79050b"),C("e80d12"),darkness));
+ bool santaBrake=activeCar==0&&braking;
+ M("marker").SetColor("_EmissionColor",santaBrake?C("ff3731"):Color.Lerp(C("79050b"),C("e80d12"),darkness));
  M("lens").SetColor("_EmissionColor",Color.Lerp(C("450409"),C("9c1112"),darkness));
- M("shadow").SetFloat("_Brake",!isTucson&&braking?1:0);M("solid").SetFloat("_Brake",!isTucson&&braking?1:0);
- M("tcstop").SetColor("_EmissionColor",isTucson&&braking?C("ff2822"):Color.black);
- M("stop").SetColor("_EmissionColor",!isTucson&&braking?C("ff2424"):Color.black);
+ for(int i=0;i<FleetSize;i++)paints[i].SetFloat("_Brake",i==activeCar&&braking?1:0);
+ M("solid").SetFloat("_Brake",santaBrake?1:0);
+ M("stop").SetColor("_EmissionColor",santaBrake?C("ff2424"):Color.black);
  }
  var radial=car.position-V(310,0,0);
  float sector=Mathf.Floor(Mathf.Atan2(radial.z,-radial.x)*78/tau);
@@ -635,48 +927,30 @@ public partial class Drive:MonoBehaviour{
  if(!web&&Input.GetKeyDown(KeyCode.Escape))Application.Quit();
  if(Input.GetKeyDown(KeyCode.E)){EnterExit();if(moving)return;}
  if(mode!=3&&Input.GetKeyDown(KeyCode.C))mode=(mode+1)%3;
- if(Input.GetKeyDown(KeyCode.R)){Other.gameObject.SetActive(true);santa.position=Vector3.zero;santa.rotation=Quaternion.identity;tucson.position=V(BayX,0,0);tucson.rotation=Quaternion.identity;v=yaw=turn=0;System.Array.Clear(spin,0,4);mode=3;walker=V(-2.4f,0,7.3f);look=180;pitch=9;}
+ if(Input.GetKeyDown(KeyCode.R))ResetParking();
  if(mode==3||mode==2){
  if(mode==3){look=(look+mx)%360;pitch=Mathf.Clamp(pitch-my,-72,80);}
  else{head=Mathf.DeltaAngle(0,head+mx);nod=Mathf.Clamp(nod-my,-37,52);}
  if(Input.GetKeyDown(KeyCode.F)){head=0;nod=10;}
  }
- for(int i=0;i<9;i++)if(Input.GetKeyDown((KeyCode)(49+i)))paint=i;
- if(Input.GetKeyDown(KeyCode.Alpha0))paint=isTucson?0:9;
- if(isTucson){
- M("tc").color=paint==0?C("ad583c"):C(hex[paint]);M("tc").SetFloat("_Glossiness",paint==7||paint==8?.33f:.78f);
- }else{
- M("shadow").SetColor("_Tint",C(hex[paint]));M("shadow").SetFloat("_Apply",paint==9?0:1);M("shadow").SetFloat("_Matte",paint==7||paint==8?1:0);
- M("solid").SetColor("_Tint",C(hex[paint]));M("solid").SetFloat("_Apply",paint==9?0:1);M("solid").SetFloat("_Matte",paint==7||paint==8?1:0);
- M("paint").color=C(hex[paint]);M("paint").SetFloat("_Glossiness",paint>6?.29f:.85f);M("paint").SetFloat("_Metallic",paint>6?.14f:.32f);
- }
+ for(int i=0;i<9;i++)if(Input.GetKeyDown((KeyCode)(49+i)))Refinish(activeCar,i);
+ int count=palettes[activeCar].Length;
+ if(Input.GetKeyDown(KeyCode.Alpha0))Refinish(activeCar,count>=10?9:0);
+ if(Input.GetKeyDown(KeyCode.LeftBracket))Refinish(activeCar,(paint+count-1)%count);
+ if(Input.GetKeyDown(KeyCode.RightBracket))Refinish(activeCar,(paint+1)%count);
  float throttle=(Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)||auto?1:0)-(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)?1:0);
  float steer=(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
  if(mode==3){
  Walk(Quaternion.Euler(0,look,0)*Vector3.ClampMagnitude(V(steer,0,throttle),1)*Mathf.Min(.16f,dt*(Input.GetKey(KeyCode.LeftShift)?4:1.85f)));
  throttle=steer=v=0;}
+ if(auto&&route!=null)throttle=Mathf.Clamp01(6.6f-v);
  if(demoStop||Input.GetKey(KeyCode.Space))v=Mathf.MoveTowards(v,0,12*dt);
  else v=Mathf.Clamp(v+(throttle*(v*throttle<0?9:4.6f)-.004f*v*Mathf.Abs(v))*dt,-8,33);
  if(throttle==0)v=Mathf.MoveTowards(v,0,.7f*dt);
- if(auto)steer=city?0:-.024f;turn=Mathf.MoveTowards(turn,steer,dt*(steer==0?4.4f:3.7f));
+ if(auto)steer=route!=null?routeTurn:city?0:-.024f;turn=Mathf.MoveTowards(turn,steer,dt*(steer==0?4.4f:3.7f));
  float wheel=turn*34/(1+(city?.009f:.027f)*v*v);
- float tangent=Mathf.Tan(wheel*Mathf.Deg2Rad),curve=tangent/(2*axle);
- Vector3 before=car.position;
- Vector3 rear=car.position-car.forward*axle;
- float dy=v*curve*dt*Mathf.Rad2Deg;
- rear+=Quaternion.Euler(0,yaw+dy*.5f,0)*Vector3.forward*v*dt;
- yaw+=dy; car.rotation=Quaternion.Euler(0,yaw,0);car.position=rear+car.forward*axle;
- Vector3 center=V(310,0,0),dir=car.position-center;float offset=Offset(Mathf.Atan2(dir.z,-dir.x));
- if(city){if(!Fits()){car.position=before;yaw-=dy;car.rotation=Quaternion.Euler(0,yaw,0);v=0;}}else if(dir.magnitude<(103.65f+offset)||dir.magnitude>(111.84f+offset)){car.position=center+dir.normalized*Mathf.Clamp(dir.magnitude,(103.65f+offset),(111.84f+offset));v*=Mathf.Exp(-dt*4);}
- float travel=Vector3.Dot(car.position-before,Quaternion.Euler(0,yaw-dy*.5f,0)*Vector3.forward);
- foreach(var p in groups)if(p.Key.StartsWith("wheel")){
- if(web&&p.Value.gameObject.activeSelf==(mode==2))p.Value.gameObject.SetActive(mode!=2);
- bool front=p.Key.EndsWith("F");float x=p.Value.localPosition.x;
- int wi=(front?0:2)+(x>0?1:0);
- float along=1-x*curve,side=front?tangent:0;
- spin[wi]=(spin[wi]+travel*Mathf.Sqrt(along*along+side*side)*Mathf.Rad2Deg/(isTucson?.367f:.38f))%360;
- p.Value.localRotation=Quaternion.AngleAxis(Mathf.Atan2(side,along)*Mathf.Rad2Deg,Vector3.up)*Quaternion.AngleAxis((float)spin[wi],Vector3.right);}
- Shader.SetGlobalMatrix("_Parked",Other.worldToLocalMatrix);
+ float curvature=Mathf.Tan(wheel*Mathf.Deg2Rad)/wheelbase;
+ Roll(MoveCar(v*dt,curvature),curvature);
  M("464851").SetMatrix("_Vehicle",car.worldToLocalMatrix);
  var lightRay=car.InverseTransformDirection(RenderSettings.sun.transform.forward);
  M("464851").SetVector("_ShadowOffset",lightRay/Mathf.Max(.1f,-lightRay.y));
@@ -695,23 +969,37 @@ public partial class Drive:MonoBehaviour{
  if(mode==3){
  cam.transform.position=walker+Vector3.up*(1.61f+.016f*Mathf.Sin(steps));
  cam.transform.rotation=Quaternion.Euler(pitch,look,0);}
- else if(mode==2){cam.transform.position=car.TransformPoint(V(-.41f,1.415f,-.292f));cam.transform.rotation=car.rotation*Quaternion.Euler(nod,head+4,0);}
+ else if(mode==2){cam.transform.position=car.TransformPoint(driverEye);cam.transform.rotation=car.rotation*Quaternion.Euler(nod,head+4,0);}
  else{cam.transform.position=car.TransformPoint(mode==1?V(0,.89f,0)+Quaternion.Euler(chasePitch,chaseYaw,0)*V(0,2.39f,-7.6f):Vector3.up*.9f+Quaternion.Euler(-height,angle,0)*Vector3.forward*zoom);cam.transform.LookAt(car.TransformPoint(mode==1?V(0,.83f,3):V(0,.89f,0)));}
  }
- int lastHUD=-1;
+ float nextMap;
+ int lastHUD=-1,sentPalette=-1;
  public void ActionFromWeb(int action){
  if(!ready||moving)return;
- if(action>=0&&action<10)paint=action;
+ if(action>=0&&action<10)Refinish(activeCar,action);
+ if(action>=100)Refinish(activeCar,action-100);
  if(action>=10&&action<=12&&mode!=3)mode=action-10;
  if(action==13)EnterExit();
- if((action==14||action==15)&&Lot(walker))SelectCar(action==15,true);
  }
  void LateUpdate(){
  if(!web||!ready)return;
- int state=moving?-2:paint+10*mode+(mode==3&&Near()?100:0)+1000*Mathf.RoundToInt(v*3.6f)+(Lot(walker)?200:0)+(isTucson?400:0);
+ if(city&&!moving&&mode!=3&&Time.unscaledTime>=nextMap){
+  nextMap=Time.unscaledTime+.1f;
+  CoastStage("hud pos "+Mathf.RoundToInt(car.position.x*10)+" "+Mathf.RoundToInt(car.position.z*10)+" "+Mathf.RoundToInt(yaw));
+ }
+ bool near=Near(),lot=city&&mode==3&&Lot(walker);
+ int speed=Mathf.RoundToInt(v*3.6f);
+ int state=moving?-2:paint+32*mode+(near?128:0)+(lot?256:0)+512*activeCar+2048*(speed+100);
  if(lastHUD==state)return;
  lastHUD=state;
- CoastStage(moving?"hud hide":"hud "+paint+" "+mode+" "+(Near()?1:0)+" "+Mathf.RoundToInt(v*3.6f)+" "+(isTucson?1:0)+" "+(Lot(walker)?1:0));
+ if(sentPalette!=activeCar){
+  sentPalette=activeCar;
+  var data=new System.Text.StringBuilder("hud palette ");
+  data.Append(model[activeCar]).Append('|').Append(koreanModel[activeCar]);
+  foreach(var option in palettes[activeCar])data.Append('|').Append(option.hex).Append(' ').Append(option.ko);
+  CoastStage(data.ToString());
+ }
+ CoastStage(moving?"hud hide":"hud "+paint+" "+mode+" "+(near?1:0)+" "+speed+" "+activeCar+" "+(lot?1:0));
  }
  void OnGUI(){if(!ready||web&&!moving)return;
  if(moving){if(shade>0)GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(0,0,0,shade),0,0);return;}
@@ -722,17 +1010,18 @@ public partial class Drive:MonoBehaviour{
  if(next!=sensitivity){sensitivity=next;PlayerPrefs.SetFloat("lookSensitivity",next);}
  }
  var st=new GUIStyle(GUI.skin.label){fontSize=19,fontStyle=FontStyle.Bold};
- GUI.Box(new Rect(18,17,340,71),"");GUI.Label(new Rect(34,24,320,30),"MX5   /   10   /   "+new[]{"ORBIT","CHASE","DRIVER","WALK"}[mode],st);
- GUI.Label(new Rect(34,55,320,26),((paint+1)%10)+"   "+names[paint]);
- for(int i=0;i<10;i++){GUI.DrawTexture(new Rect(20+i*38,94,32,25),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,C(hex[i]),0,4);GUI.backgroundColor=new Color(1,1,1,.15f);if(GUI.Button(new Rect(18+i*38,91,36,31),i==paint?"•":""))paint=i;}GUI.backgroundColor=Color.white;
+ GUI.Box(new Rect(18,17,340,71),"");GUI.Label(new Rect(34,24,320,30),model[activeCar]+"   /   "+new[]{"ORBIT","CHASE","DRIVER","WALK"}[mode],st);
+ var palette=palettes[activeCar];
+ GUI.Label(new Rect(34,55,320,26),(paint<10?((paint+1)%10).ToString():"[ ]")+"   "+palette[paint].name);
+ for(int i=0;i<palette.Length;i++){GUI.DrawTexture(new Rect(20+i*38,94,32,25),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,C(palette[i].hex),0,4);GUI.backgroundColor=new Color(1,1,1,.15f);if(GUI.Button(new Rect(18+i*38,91,36,31),i==paint?"•":""))Refinish(activeCar,i);}GUI.backgroundColor=Color.white;
  if(mode!=3)for(int i=0;i<3;i++)if(GUI.Button(new Rect(940+i*106,23,102,34),new[]{"Orbit","Chase","Driver"}[i]))mode=i;
  GUI.Box(new Rect(18,659,1244,44),"");
  if(mode==3){
- GUI.Label(new Rect(34,668,1180,28),"W A S D    Walk       SHIFT    Run       Mouse    Look / Tab    Cursor       E    Enter at driver door       1–9 / 0    Paint       R    Reset       F    Center",st);
- if(Near()&&GUI.Button(new Rect(528,558,224,44),"E    /    Enter Santa Fe"))EnterExit();
+ GUI.Label(new Rect(34,668,1180,28),"W A S D    Walk       SHIFT    Run       Mouse    Look / Tab    Cursor       E    Enter at driver door       [  ]    Paint       R    Reset       F    Center",st);
+ if(Near()&&GUI.Button(new Rect(528,558,224,44),"E    /    Enter "+model[activeCar]))EnterExit();
  }else{
- GUI.Label(new Rect(32,668,1060,27),"W / S   Drive & reverse      A / D   Steer      SPACE   Brake      C   Camera      Drag   Look      Scroll   Zoom      F   Center      E   Exit when stopped      R   Reset");
+ GUI.Label(new Rect(32,668,1060,27),"W / S   Drive & reverse      A / D   Steer      SPACE   Brake      C   Camera      Mouse   Look      Scroll   Zoom      F   Center      E   Exit when stopped      R   Reset");
  GUI.Label(new Rect(1090,666,168,33),(v<0?"R":v==0?"P":"D")+"     "+Mathf.RoundToInt(Mathf.Abs(v)*3.6f)+" km/h",st);}
- if(mode==2&&Mathf.Abs(head)<35&&nod<42&&nod>-18){var p=cam.WorldToScreenPoint(car.TransformPoint(V(-.41f,1.19f,.48f)));GUI.Label(new Rect(p.x*1280/Screen.width-24,708-p.y*720/Screen.height,90,30),Mathf.RoundToInt(Mathf.Abs(v)*3.6f)+" km/h");}
+ if(mode==2&&Mathf.Abs(head)<35&&nod<42&&nod>-18){var p=cam.WorldToScreenPoint(cluster.position);GUI.Label(new Rect(p.x*1280/Screen.width-24,708-p.y*720/Screen.height,90,30),Mathf.RoundToInt(Mathf.Abs(v)*3.6f)+" km/h");}
  }
 }

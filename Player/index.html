@@ -1,7 +1,7 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Santa Fe Coast · 싼타페와 투싼 · 도심 드라이브</title>
+<title>Santa Fe Coast · 송도 도심 드라이브</title>
 <style>
-*{box-sizing:border-box}body{background:#0d1316;color:#f3f6f5;font:16px/1.55 system-ui,sans-serif;margin:0}main{width:min(96vw,1920px,calc((100vh - 150px)*1.7778));margin:auto}header,footer,nav{display:flex;align-items:center;gap:18px}header,footer{justify-content:space-between;min-height:67px}b{letter-spacing:.14em}small,footer{color:#bbc6c7;font-size:14px}a,button{font:inherit;color:inherit;text-decoration:none;background:none;border:0;cursor:pointer}a:hover,button:hover{color:#a6edd4}section{position:relative;width:100%;aspect-ratio:16/9;background:#060b0e;overflow:hidden}canvas{width:100%;height:100%;display:block;outline:none}#splash{position:absolute;inset:0;background:linear-gradient(0deg,#051014ee,transparent 52%),url(coast.jpg) center 72%/132% auto;display:flex;justify-content:flex-end;align-items:flex-start;flex-direction:column;padding:5%}#splash[hidden]{display:none}h1{font-size:clamp(25px,4.2vw,74px);line-height:1.1;margin:0 0 16px;letter-spacing:-.05em}#start{background:#acedd2;color:#0b2722;border-radius:7px;padding:12px 24px;font-weight:700}#start:disabled{cursor:wait}#msg{font-size:15px;margin-bottom:12px}progress{accent-color:#acebd5;width:245px;height:6px}kbd{font:600 14px system-ui;color:white;margin-right:4px}footer{flex-wrap:wrap;gap:10px}section:fullscreen{display:grid;place-items:center}section:fullscreen canvas{height:auto;aspect-ratio:16/9;max-height:100vh;max-width:177.78vh} @media(max-width:800px),(max-height:540px){main{width:100%}header,footer{padding:10px;min-height:50px}header small{display:none}nav{gap:6px;font-size:14px}#start{padding:7px 14px}b{font-size:13px}footer{font-size:13px}}
+*{box-sizing:border-box}body{background:#0d1316;color:#f3f6f5;font:16px/1.55 system-ui,sans-serif;margin:0}main{width:min(96vw,1920px,calc((100vh - 150px)*1.7778));margin:auto}header,footer,nav{display:flex;align-items:center;gap:18px}header,footer{justify-content:space-between;min-height:67px}b{letter-spacing:.14em}small,footer{color:#bbc6c7;font-size:14px}a,button{font:inherit;color:inherit;text-decoration:none;background:none;border:0;cursor:pointer}a:hover,button:hover{color:#a6edd4}section{position:relative;width:100%;aspect-ratio:16/9;background:#060b0e;overflow:hidden}canvas{width:100%;height:100%;display:block;outline:none}#splash{position:absolute;inset:0;background:url(coast.jpg?v=127) center center/cover;display:flex;justify-content:flex-end;align-items:flex-start;flex-direction:column;padding:5%}#splash[hidden]{display:none}h1{font-size:clamp(25px,4.2vw,74px);line-height:1.1;margin:0 0 16px;letter-spacing:-.05em}#start{background:#acedd2;color:#0b2722;border-radius:7px;padding:12px 24px;font-weight:700}#start:disabled{cursor:wait}#msg{font-size:15px;margin-bottom:12px}progress{accent-color:#acebd5;width:245px;height:6px}kbd{font:600 14px system-ui;color:white;margin-right:4px}footer{flex-wrap:wrap;gap:10px}section:fullscreen{display:grid;place-items:center}section:fullscreen #unity-canvas{height:auto;aspect-ratio:16/9;max-height:100vh;max-width:177.78vh} @media(max-width:800px),(max-height:540px){main{width:100%}header,footer{padding:10px;min-height:50px}header small{display:none}nav{gap:6px;font-size:14px}#start{padding:7px 14px}b{font-size:13px}footer{font-size:13px}}
 
 select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px;padding:5px}
 @media(max-width:540px){header{flex-wrap:wrap;gap:4px}}
@@ -15,22 +15,32 @@ select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px
 #hud{position:absolute;inset:0;pointer-events:none;font-size:clamp(11px,1.1vw,15px)}
 #hud button{pointer-events:auto}
 #hud .paint,#hud .views,#hud output,#hud .enter{position:absolute;background:#091419d9;border:1px solid #ffffff30;border-radius:10px;padding:10px 14px}
-.garage{position:absolute;top:3%;right:2%;padding:6px;background:#0b171be8;border-radius:11px}.garage button{background:#163136;color:#d4f4ea;padding:10px 13px;margin:0 2px;border-radius:7px}
+#hud .approach{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:9px 15px;border-radius:10px;background:#091419d9;color:#e9fff8;text-align:center}
 #hud .paint{top:3%;left:2%}
-#hud .swatches{display:flex;gap:5px;margin-top:7px}
-#hud .swatches button{width:clamp(14px,2vw,30px);height:clamp(12px,1.65vw,24px);border-radius:4px;border:1px solid #ffffff40}
+#hud .swatches{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;max-width:64vw}
+#hud .swatches button{padding:0;width:clamp(14px,2vw,30px);height:clamp(12px,1.65vw,24px);border-radius:4px;border:1px solid #ffffff40}
 #hud .swatches [aria-pressed=true]{outline:2px solid white;outline-offset:1px}
 #hud .views{top:3%;right:2%}
 #hud .views button{padding:2px 6px}
 #hud .views [aria-pressed=true]{color:#acedd2}
-#hud output{bottom:4%;right:3%;font-size:1.2em;font-variant-numeric:tabular-nums}
+#navMap[hidden]{display:none}#navMap{height:auto;position:absolute;bottom:4%;left:2%;width:clamp(125px,18%,244px);border:1px solid #c6edff52;border-radius:12px;box-shadow:0 4px 18px #020b1452}#osm{z-index:5;position:absolute;bottom:0;right:0;padding:1px 6px;font-size:11px;background:#091419d9;color:#e9fff8}#osm:hover{text-decoration:underline}
+#hud output{bottom:max(4%,24px);right:3%;font-size:1.2em;font-variant-numeric:tabular-nums}
 #hud .enter{bottom:5%;left:50%;transform:translateX(-50%)}
-@media(max-width:640px){#hud .views{top:auto;bottom:4%;left:2%;right:auto}#hud .paint,#hud .views{padding:5px 7px}}
+@media(max-width:640px){#hud .views{top:auto;bottom:24px;left:2%;right:auto}#hud .enter,#hud .approach{bottom:24px}#hud .paint,#hud .views{padding:5px 7px}}
+#splash{justify-content:center;padding:6.5%}
+#splash h1{font-size:clamp(24px,min(4.7vw,7.4vh),76px);letter-spacing:-.058em;margin:0 0 16px}
+.region{font-size:clamp(10px,1vw,14px);letter-spacing:.22em;color:#8cebd6;font-weight:650;margin-bottom:20px}
+.fleet{font-size:clamp(13px,1.38vw,21px);color:#e1eff3;letter-spacing:-.035em}
+#msg{font-size:clamp(11px,1.03vw,16px);color:#b7c7d2;margin:22px 0}
+#start{padding:14px 30px;border-radius:9px;background:#8ef0d4;color:#09222a;transition:background .16s}
+#start:hover{background:#bcffec}
+@media(max-width:800px),(max-height:530px){.region{display:none}#splash h1{margin-bottom:8px}#msg{margin:8px 0}#start{padding:7px 18px}#splash{padding:5%}.fleet{font-size:12px}}
 </style>
 <main><header><div><b>SANTA FE COAST</b>　<small>비공식 주행 시뮬레이터</small></div><nav><select id="quality" aria-label="렌더링 해상도"><option value="1920">1080p</option><option value="1600">900p</option><option value="1280">720p</option><option value="960">540p</option></select><a href="https://github.com/solus9403/santafe-coast" target="_blank" rel="noopener">GitHub ↗</a><button id="full">전체 화면 ⛶</button></nav></header>
 <section id="stage"><canvas id="unity-canvas" width="1920" height="1080" tabindex="0" aria-label="도심 운전 시뮬레이터"></canvas>
-<div id="hud" hidden><div class="paint"><span></span><div class="swatches"></div></div><div class="views"></div><output hidden></output></div>
-<div id="splash"><h1>싼타페와 투싼 · 도심 드라이브</h1><div id="msg" role="status">주차장에서 Z 싼타페 · X 투싼 선택 후 E 탑승　|　Tab 시간대 및 감도</div><button id="start">시작하기　▶</button><progress hidden max="1"></progress></div>
+<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+<div id="hud" hidden><canvas id="navMap" width="460" height="308" aria-label="송도 주행 지도" hidden></canvas><div class="paint"><span></span><div class="swatches"></div></div><div class="views"></div><output hidden></output></div>
+<div id="splash"><div class="region">INCHEON　 /　 SONGDO</div><h1>송도 도심 드라이브</h1><div class="fleet">싼타페　·　투싼　·　GV80　·　일렉트라 E7</div><div id="msg" role="status">원하는 차량의 왼쪽 앞문까지 걸어가 E를 누르세요.</div><button id="start">시작하기　▶</button><progress hidden max="1"></progress></div>
 <aside id="lookSettings" hidden>
 <label for="hour">시간대　<output id="clockValue">14:00</output></label>
 <input type="range" id="hour" min="5" max="23" step=".25" value="14">
@@ -38,5 +48,5 @@ select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px
 <input type="range" id="sensitivity" min="0.25" max="3" step="0.05" value="1">
 <div><span id="lockHint">Tab 또는 화면 클릭으로 다시 고정</span><button hidden id="edgeMode">가장자리 회전</button><button id="capture">시점 조작 재개</button></div>
 </aside></section>
-<footer><span><kbd>W A S D</kbd> 걷기 · 운전</span><span><kbd>E</kbd> 운전석 승하차</span><span><kbd>마우스 이동</kbd> 둘러보기</span><span><kbd>Tab</kbd> 시간대 · 감도 설정</span><span><kbd>C</kbd> 시점 전환</span><span><kbd>H</kbd> 상향등</span><span><kbd>Space</kbd> 제동</span><span><kbd>R</kbd> 초기화</span><a href="credits.txt" target="_blank">제작 정보</a></footer></main>
-<script src="pointer.js?v=125"></script><script src="manifest.js?v=125"></script><script src="hud.js?v=125"></script><script src="start.js?v=125"></script></html>
+<footer><span><kbd>W A S D</kbd> 걷기 · 운전</span><span><kbd>E</kbd> 운전석 승하차</span><span><kbd>마우스 이동</kbd> 둘러보기</span><span><kbd>Tab</kbd> 시간대 · 감도 설정</span><span><kbd>C</kbd> 시점 전환</span><span><kbd>[ ]</kbd> 도색</span><span><kbd>M</kbd> 지도</span><span><kbd>H</kbd> 상향등</span><span><kbd>Space</kbd> 제동</span><span><kbd>R</kbd> 초기화</span><a href="credits.txt" target="_blank">제작 정보</a></footer></main>
+<script src="pointer.js?v=127"></script><script src="manifest.js?v=127"></script><script src="navigation.js?v=127"></script><script src="hud.js?v=127"></script><script src="start.js?v=127"></script></html>

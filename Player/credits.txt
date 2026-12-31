@@ -1,20 +1,62 @@
 Santa Fe Coast — solus9403
-비공식 시뮬레이터입니다. 현대자동차에서 제작하거나 인증한 제품이 아닙니다.
-Code and project source: https://github.com/solus9403/santafe-coast (MIT)
-Previous vehicle and derived parts: Shadowline by solus9403 via Meshy https://www.meshy.ai/
+차량 제조사와 무관한 비공식 시뮬레이터입니다. 차량 형상, 도색과 주행 특성은 체험용 근사치입니다.
+Project code © solus9403, MIT
+https://github.com/solus9403/santafe-coast
+
+VEHICLE ASSETS
+Shadowline by solus9403 via Meshy, previous vehicle and derived parts
+https://www.meshy.ai/
 CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
 Modified for Unity with custom wheels, opening door, glazing, lamps and paint materials.
-Seats, door trim and wheels: solus9403, MIT.
-Current body and cockpit: solus9403 via Meshy 7.5, multiview, 4K geometry and 8K base color sources.
-References: Hyundai Motor Company, The new SANTA FE gallery. Vehicle design and trademarks belong to their respective owners.
-Adapted for Unity with an articulated steering wheel and driver door, realigned lights and optimized PBR textures.
-Environment textures: Poly Haven, CC0
+Original Santa Fe seats, door trim and wheels by solus9403, MIT.
+
+Santa Fe body and cockpit by solus9403 via Meshy 7.5 multiview, from 4K geometry and 8K base color sources.
+Reference material from Hyundai Motor Company, The new SANTA FE gallery.
+Adapted with an articulated steering wheel and driver door, realigned lights and optimized PBR textures.
+
+Tucson, GV80 and Electra E7 body models by solus9403 via Meshy.
+Tucson, GV80 and Electra E7 dashboards and steering created via Meshy 7.5 from multiple views.
+Unity adaptations include separate doors, glazing, wheel assemblies, steering, seats, interior trim and PBR maps.
+Instrument display, city geometry and street signs by solus9403.
+
+VEHICLE DESIGN, PAINT AND DIMENSION REFERENCES
+Hyundai Motor Company — The all-new TUCSON, Korean gallery, colors and specifications
+https://www.hyundai.com/kr/ko/e/vehicles/the-all-new-tucson/intro
+https://org1.hyundai.com/contents/repn-car/catalog/spec/tucson-27fc-spec.pdf
+
+Genesis — GV80, Korean gallery, colors and owner's manual
+https://www.genesis.com/kr/ko/models/gv80
+https://ownersmanual.genesis.com/full_webhelp/JX/2027/ko_KR/idc9efbe01e13.html
+
+Buick Electra E7 — SAIC-GM China color list, Autohome swatches and dimensions
+https://sgmsupply.portal.covisint.com/fr/-/1207033?inheritRedirect=true
+https://car.autohome.com.cn/diandongche/series-8510-0-0-1.5-2-0-0-1.html
+https://www.autohome.com.cn/x/hq-35247296.html
+Interior reference photography — Buick press imagery via Carscoops and BitAuto, dashboard views via Kolesa and Yiche
+https://www.carscoops.com/2026/04/buick-electra-e7-teaser/
+https://www.bitauto.com/en-ae/news/1001100000000204064.html
+https://www.kolesa.ru/news/novyi-krossover-buick-electra-e7-predlozen-v-dvux-variantax-moshhnosti
+https://photo.yiche.com/photo/show_12175_13833083/
+
+SONGDO MAP
+Parking and venue references
+https://songdoconvensia.visitincheon.or.kr/page/parking.do
+https://songdoconvensia.com/file/resource.do?name=photograph_guide_2025.pdf#page=4
+Map data © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Database License 1.0 (ODbL)
+https://opendatacommons.org/licenses/odbl/1-0/
+Roads, building footprints, park and water boundaries and bus stops were extracted, projected and simplified for the simulator.
+Adapted database and conversion script
+https://github.com/solus9403/santafe-coast/blob/main/Assets/Resources/Songdo.txt
+https://github.com/solus9403/santafe-coast/blob/main/songdo.py
+
+ENVIRONMENT TEXTURES
+Poly Haven, CC0
 https://polyhaven.com/a/asphalt_02
 https://polyhaven.com/a/brown_leather
 https://polyhaven.com/a/aerial_grass_rock
 https://polyhaven.com/a/kloppenheim_06_puresky
+
 All trademarks and vehicle design rights belong to their respective owners.
 Unity runtime and dependencies are subject to their own terms.
-
-Tucson body and interior, dashboard display and urban geometry: original procedural approximations for this simulator. Shared wheel assemblies and materials as credited above.
-Tucson dimensions reference: https://org1.hyundai.com/contents/repn-car/catalog/spec/tucson-27fc-spec.pdf

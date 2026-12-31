@@ -1,110 +1,589 @@
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+
 public partial class Drive {
  bool city;
- float Street(float x)=>96*Mathf.Round(x/96);
- bool Lot(Vector3 p)=>Mathf.Abs(p.x+2.4f)<14&&Mathf.Abs(p.z)<13;
- bool Driveable(Vector3 p,float pad){
-  if(Mathf.Abs(p.x)>296-pad||Mathf.Abs(p.z-40)>296-pad)return false;
-  float dx=Mathf.Abs(p.x-Street(p.x)),dz=Mathf.Abs(p.z-40-Street(p.z-40));
-  return Mathf.Min(dx,dz)<9.8f-pad||(Mathf.Abs(p.x+2.4f)<16-pad&&Mathf.Abs(p.z)<15-pad);
- }
- bool Fits(){
-  if(!city)return true;
-  for(int i=-1;i<=1;i++){
-   var p=car.position+car.forward*(1.56f*i);
-   var d=Other.InverseTransformPoint(p);
-   if(!Driveable(p,1.03f)||Mathf.Abs(d.x)<1.96f&&Mathf.Abs(d.z)<3.34f)return false;
+ // Shared scene, navigation and collision data. One Unity unit is one metre.
+ // Source and transform are documented in songdo.py. Colour masks for the
+ // dashboard and streetlights are drawn from the same road segments as the tyres.
+ struct StreetSegment {
+  public Vector3 a,forward;
+  public float length,radius;
+  public int code;
+  public bool Contains(Vector3 position,float pad){
+   var p=position-a;
+   float u=p.x*forward.x+p.z*forward.z;
+   float r=radius-pad;
+   return u>=-r&&u<=length+r&&Mathf.Abs(p.x*forward.z-p.z*forward.x)<=r;
   }
-  return true;
+ }
+ readonly Dictionary<Vector2Int,List<StreetSegment>> streets=new();
+ readonly List<Vector3> streetLights=new();
+ readonly Dictionary<Vector2Int,List<Vector3[]>> footprintIndex=new();
+ static Vector2Int Cell(Vector3 p,float size=48)=>new Vector2Int(Mathf.FloorToInt(p.x/size),Mathf.FloorToInt(p.z/size));
+ static void IndexArea<T>(Dictionary<Vector2Int,List<T>> index,T value,Bounds bounds){
+  var min=Cell(bounds.min);var max=Cell(bounds.max);
+  for(int i=min.x;i<=max.x;i++)for(int j=min.y;j<=max.y;j++){
+   var key=new Vector2Int(i,j);
+   if(!index.TryGetValue(key,out var values))index[key]=values=new List<T>();
+   values.Add(value);
+  }
+ }
+ static bool Inside(Vector3[] polygon,Vector3 p,float pad){
+  bool inside=false;
+  Vector3 prev=polygon[polygon.Length-1];
+  foreach(var next in polygon){
+   var delta=next-prev;
+   if((next.z>p.z)!=(prev.z>p.z)&&p.x<delta.x*(p.z-prev.z)/delta.z+prev.x)inside=!inside;
+   if(pad>0){
+    var q=p-prev;
+    q.y=0;
+    float u=Mathf.Clamp01(Vector3.Dot(q,delta)/Mathf.Max(.0001f,delta.sqrMagnitude));
+    if((q-u*delta).sqrMagnitude<pad*pad)return true;
+   }
+   prev=next;
+  }
+  return inside;
+ }
+ bool BuildingAt(Vector3 p,float pad){
+  if(footprintIndex.TryGetValue(Cell(p),out var shapes))
+   foreach(var outline in shapes)if(Inside(outline,p,pad))return true;
+  return false;
+ }
+ // Outdoor Convensia car park. Keep the four display bays and full drive aisle
+ // clear. Two paved aprons meet the west/east access road along their far edge.
+ bool Lot(Vector3 p)=>InApron(p,0);
+ bool InApron(Vector3 p,float pad){
+  return p.z>=-22+pad&&p.z<=39.6f-pad&&
+   ((p.x>=-43+pad&&p.x<=45-pad)||(p.x>=55+pad&&p.x<=107-pad));
+ }
+ bool Driveable(Vector3 p,float pad){
+  if(InApron(p,pad))return true;
+  if(streets.TryGetValue(Cell(p),out var spans))
+   foreach(var span in spans)if(span.Contains(p,pad))return !BuildingAt(p,pad);
+  return false;
  }
  Vector3 NearestLamp(Vector3 p){
-  float x=Street(p.x),z=40+Street(p.z-40);
-  var a=V(x-6,7.326f,56+32*Mathf.Round((p.z-56)/32));
-  var b=V(16+32*Mathf.Round((p.x-16)/32),7.326f,z+6);
-  return (p-a).sqrMagnitude<(p-b).sqrMagnitude?a:b;
+  float best=float.MaxValue;
+  Vector3 result=V(0,7.33f,0);
+  foreach(var lamp in streetLights){
+   float d=(lamp-p).sqrMagnitude;
+   if(d<best){result=lamp;best=d;}
+  }
+  return result;
+ }
+ // One mesh per block per range. ZW carry a surface family and a stable lot
+ // number, so neighbouring faces agree on their finish without material swaps.
+ sealed class DistrictMesh {
+  readonly List<Vector3> positions=new(), normals=new();
+  readonly List<Vector4> coords=new();
+  readonly List<int> indices=new();
+  public void Quad(Vector3 c,Vector3 right,Vector3 up,Vector3 normal,int style,float seed){
+   int k=positions.Count;
+   right*=.5f;up*=.5f;
+   positions.Add(c-right-up);positions.Add(c+right-up);
+   positions.Add(c+right+up);positions.Add(c-right+up);
+   for(int v=0;v<4;v++)normals.Add(normal);
+   coords.Add(new Vector4(0,0,style,seed));coords.Add(new Vector4(1,0,style,seed));
+   coords.Add(new Vector4(1,1,style,seed));coords.Add(new Vector4(0,1,style,seed));
+   indices.Add(k);indices.Add(k+2);indices.Add(k+1);
+   indices.Add(k);indices.Add(k+3);indices.Add(k+2);
+  }
+  public void Box(Vector3 c,Vector3 size,int style,float seed=0){
+   Vector3 x=Vector3.right*size.x,y=Vector3.up*size.y,z=Vector3.forward*size.z;
+   Quad(c+.5f*x,z,y,Vector3.right,style,seed);
+   Quad(c-.5f*x,-z,y,Vector3.left,style,seed);
+   Quad(c+.5f*z,-x,y,Vector3.forward,style,seed);
+   Quad(c-.5f*z,x,y,Vector3.back,style,seed);
+   Quad(c+.5f*y,x,z,Vector3.up,style,seed);
+   if(c.y>size.y*.5f+.15f)Quad(c-.5f*y,-x,z,Vector3.down,style,seed);
+  }
+  public void Sign(Vector3 centre,Vector3 normal,float width,float height,int row){
+   Quad(centre,Vector3.Cross(normal,Vector3.up)*width,Vector3.up*height,normal,8,row);
+  }
+  // CCW in projected XZ is downward in Unity. Reverse only the roof indices.
+  public void Lid(Vector3[] ring,int[] triangles,float y,int style,float seed){
+   int start=positions.Count;
+   foreach(var v in ring){
+    positions.Add(v+Vector3.up*y);normals.Add(Vector3.up);coords.Add(new Vector4(0,0,style,seed));
+   }
+   for(int j=triangles.Length-1;j>=0;j--)indices.Add(start+triangles[j]);
+  }
+  public void Panel(Vector3 a,Vector3 b,Vector3 c,Vector3 d,int style,float seed=0){
+   int first=positions.Count;
+   var normal=Vector3.Cross(d-a,b-a).normalized;
+   Quad(Vector3.zero,Vector3.zero,Vector3.zero,normal,style,seed);
+   positions[first]=a;positions[first+1]=b;positions[first+2]=c;positions[first+3]=d;
+  }
+  public void Road(Vector3 c,Vector3 across,Vector3 along){
+   Quad(c+Vector3.up*.025f,across,along,Vector3.up,0,0);
+   for(int i=positions.Count-4;i<positions.Count;i++){
+    var p=positions[i];coords[i]=new Vector4(p.x*.235f,p.z*.235f,0,0);
+   }
+  }
+  public void Install(Transform parent,Material mat,int layer,bool road=false){
+   if(indices.Count==0)return;
+   var mesh=new Mesh{name=mat.name};
+   if(positions.Count>65534)mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+   mesh.SetVertices(positions);mesh.SetNormals(normals);mesh.SetUVs(0,coords);
+   if(road){var t=new Vector4[positions.Count];for(int j=0;j<t.Length;j++)t[j]=new Vector4(1,0,0,-1);mesh.tangents=t;}
+   mesh.SetTriangles(indices,0);
+   var obj=new GameObject(mat.name);obj.layer=layer;obj.transform.SetParent(parent,false);
+   obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+   var rend=obj.AddComponent<MeshRenderer>();rend.sharedMaterial=mat;
+   rend.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+   mesh.UploadMeshData(true);
+  }
+ }
+ Texture2D SignSheet(){
+  var signs=new Texture2D(2,2,TextureFormat.RGBA32,true){name="Songdo bilingual signs",filterMode=FilterMode.Trilinear,anisoLevel=4,wrapMode=TextureWrapMode.Clamp};
+  signs.LoadImage(System.Convert.FromBase64String(Resources.Load<TextAsset>("StreetSigns").text),true);
+  return signs;
+ }
+ Mesh StreetTree(int style){
+  var points=new List<Vector3>();var col=new List<Color32>();var tri=new List<int>();
+  Color trunk=C("4e4033"),baseLeaf=C(style==0?"51743c":"77864b");
+  void SurfacePart(int around,int rows,Vector3 p,Vector3 scale,bool bark){
+   int start=points.Count;
+   for(int j=0;j<=rows;j++){
+    float b=j/(float)rows,lat=Mathf.PI*(b-.5f);
+    for(int k=0;k<around;k++){
+     float a=tau*k/around;
+     float radius=bark?1-.53f*b:Mathf.Cos(lat)*Random.Range(.86f,1.16f);
+     var pt=V(radius*Mathf.Cos(a),bark?b:Mathf.Sin(lat),radius*Mathf.Sin(a));
+     points.Add(p+Vector3.Scale(scale,pt));
+     col.Add(bark?trunk:baseLeaf*Random.Range(.76f,1.14f)*(.63f+.54f*b));
+     if(j==rows)continue;
+     int l=start+j*around+k,m=start+j*around+(k+1)%around;
+     tri.AddRange(new[]{l,l+around,m,m,l+around,m+around});
+    }
+   }
+  }
+  SurfacePart(9,1,Vector3.zero,V(.154f,4.1f,.154f),true);
+  for(int i=0;i<5;i++){
+   float a=tau*i/5;
+   SurfacePart(10,6,V(Mathf.Cos(a)*1.03f,3.85f+Random.value*.9f,Mathf.Sin(a)*1.03f),V(1.36f,1.72f,1.31f),false);
+  }
+  SurfacePart(12,7,V(0,5.68f,0),V(1.78f,1.6f,1.78f),false);
+  var mesh=new Mesh{name="Street canopy"};
+  mesh.SetVertices(points);mesh.SetTriangles(tri,0);mesh.SetColors(col);mesh.RecalculateNormals();
+  mesh.UploadMeshData(true);return mesh;
+ }
+ // Tiles separate large landmarks from the short-range kerbs, shop trim,
+ // parking paint and street lights. Detail meshes have no per-frame scripts.
+ sealed class CityTile {
+  public readonly DistrictMesh facades=new(),land=new(),asphalt=new(),detail=new();
+  public readonly Panels heads=new();
+ }
+ // Road mask, spill field and waterways use a shared 2.4 km square.
+ sealed class Wayfinder {
+  const int size=1024;
+  const float pixel=2400f/size;
+  readonly Color32[] pixels=new Color32[size*size];
+  static int X(float p)=>Mathf.Clamp(Mathf.FloorToInt((p+1000)/pixel),0,size-1);
+  static int Z(float p)=>Mathf.Clamp(Mathf.FloorToInt((p+800)/pixel),0,size-1);
+  static Vector3 Pt(int x,int z)=>new Vector3((x+.5f)*pixel-1000,0,(z+.5f)*pixel-800);
+  public void Road(StreetSegment segment,Bounds box){
+   for(int z=Z(box.min.z);z<=Z(box.max.z);z++)for(int x=X(box.min.x);x<=X(box.max.x);x++)
+    if(segment.Contains(Pt(x,z),0))pixels[z*size+x].r=255;
+  }
+  public void Light(Vector3 p){
+   p.y=0;
+   for(int z=Z(p.z-17);z<=Z(p.z+17);z++)for(int x=X(p.x-17);x<=X(p.x+17);x++){
+    float d=(Pt(x,z)-p).sqrMagnitude;
+    int idx=z*size+x;
+    pixels[idx].g=(byte)Mathf.Max(pixels[idx].g,255*Mathf.Exp(-.012f*d));
+   }
+  }
+  public void Water(Vector3[] ring,Bounds box){
+   for(int z=Z(box.min.z);z<=Z(box.max.z);z++)for(int x=X(box.min.x);x<=X(box.max.x);x++)
+    if(Inside(ring,Pt(x,z),0))pixels[z*size+x].b=255;
+  }
+  public void Install(){
+   var texture=new Texture2D(size,size,TextureFormat.RGBA32,true,true){
+    name="Songdo roads, lamplight and canal",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+   texture.SetPixels32(pixels);texture.Apply(true,true);
+   Shader.SetGlobalTexture("_SongdoMap",texture);
+  }
+ }
+ // Site-specific geometry sits on real map outlines. Taper and cladding
+ // details are visual approximations, not surveyed building sections.
+ void Building(CityTile tile,Vector3[] pts,int[] tri,Bounds box,float h,int id){
+  var blocks=tile.facades;var trim=tile.detail;var land=tile.land;
+  Vector3 up=Vector3.up,centre=box.center;
+  float seed=Random.value;
+  int style=id!=0||h>80?0:h>32?2:Random.Range(0,4);
+  if(id==4){
+   // The three concave silver shells of Tri-Bowl rise from a reflecting pool.
+   void Bowl(Vector3 root,float radius,float height){
+    Vector3 Point(int i,int l){
+     float a=tau*i/36,t=l/8f,r=Mathf.Lerp(.1f,1,Mathf.Sin(t*1.51f));
+     return root+V(Mathf.Cos(a)*r*radius,t*height,Mathf.Sin(a)*r*radius);
+    }
+    for(int j=0;j<36;j++){
+     for(int l=0;l<8;l++)land.Panel(Point(j+1,l),Point(j,l),Point(j,l+1),Point(j+1,l+1),12);
+     land.Panel(Point(j,8),Point(j+1,8),root+up*height,root+up*height,12);
+    }
+   }
+   Bowl(V(61,0,1255),24,20);Bowl(V(65,0,1298),15,15);Bowl(V(93,0,1296),15,14);
+   return;
+  }
+  var top=new Vector3[pts.Length];
+  for(int i=0;i<pts.Length;i++){
+   // The high-rise crown at the park narrows from a hexagon to a triangle.
+   top[i]=id==3?Vector3.Lerp(pts[i],centre,i%2==0?.5f:.1f):pts[i];
+  }
+  for(int i=0;i<pts.Length;i++){
+   int j=(i+1)%pts.Length;
+   var a=pts[i];var b=pts[j];
+   Vector3 delta=b-a,normal=Vector3.Cross(up,delta).normalized;
+   float length=delta.magnitude;
+   if(length<.01f)continue;
+   bool store=id==0&&h>5&&h<45;
+   float plinth=store?4:0;
+   if(store)blocks.Quad((a+b)*.5f+up*2,delta,up*4,normal,4,seed);
+   blocks.Panel(a+up*plinth,b+up*plinth,top[j]+up*h,top[i]+up*h,style,seed);
+   if(id==5){
+    // Broad diagonal cut-outs at the top of G Tower.
+    blocks.Panel(a+normal*.15f+up*(h-37),b+normal*.15f+up*(h-9),b+normal*.15f+up*h,a+normal*.15f+up*h,5,seed);
+    continue;
+   }
+   if(id==3){
+    for(int k=0;k<3;k++){
+     float t=.33f+k*.297f;
+     Vector3 a1=Vector3.Lerp(a,top[i],t)+normal*.16f+up*t*h;
+     Vector3 b1=Vector3.Lerp(b,top[j],t)+normal*.16f+up*t*h;
+     land.Panel(a1,b1,b1+up*2.7f,a1+up*2.7f,1);
+    }
+   }
+   if(!store||length<9)continue;
+   var axis=delta.normalized;
+   int count=Mathf.Clamp(Mathf.FloorToInt(length/12),1,4);
+   for(int q=0;q<count;q++){
+    var door=Vector3.Lerp(a,b,(q+.5f)/count)+normal*.035f;
+    trim.Quad(door+up*1.4f,axis*2.6f,up*2.8f,normal,7,0);
+    trim.Quad(door+up*1.4f+normal*.018f,axis*.085f,up*2.8f,normal,2,0);
+    trim.Sign(door+normal*.05f+up*3.43f,normal,3.88f,.97f,(q+(int)(seed*20))%4);
+    trim.Quad(door+up*4.05f+normal*.46f,-axis*(length/count),normal*.93f,up,1,0);
+    trim.Quad(door+up*4+normal*.93f,axis*(length/count),up*.14f,normal,2,0);
+   }
+  }
+  blocks.Lid(top,tri,h,5,seed);
+  if(id==1||id==2)Convensia(land,pts,id,h);
+ }
+ void Convensia(DistrictMesh halls,Vector3[] pts,int id,float h){
+  // Repeated vaulted exhibition halls, standing seams, recessed glazed entry,
+  // cantilevered canopy and twin rows of columns under the eaves.
+  int count=id==1?5:3;
+  for(int bayIndex=0;bayIndex<count;bayIndex++){
+   Vector3 anchor=id==1?V(156,h,-49+bayIndex*44):V(-22+bayIndex*36,h,129-bayIndex*1.45f);
+   var along=id==1?Vector3.right*157:V(2,0,67);
+   var span=id==1?Vector3.forward*43.5f:V(35.6f,0,-1.45f);
+   Vector3 Roof(int s){
+    float t=s/16f;
+    return anchor+t*span+Vector3.up*(Mathf.Sin(Mathf.PI*t)*(id==1?12:8)+.4f);
+   }
+   for(int s=0;s<16;s++){
+    Vector3 a=Roof(s),b=Roof(s+1);
+    Vector3 lift=Vector3.up*.12f;
+    void Pair(Vector3 x,Vector3 y){
+     halls.Panel(x,y,y+along,x+along,12);
+     halls.Panel(x+lift,x+lift+(y-x)*.035f,x+lift+(y-x)*.035f+along,x+lift+along,2);
+    }
+    if(id==1)Pair(b,a);else Pair(a,b);
+    var lowA=anchor+span*(s/16f);var lowB=anchor+span*((s+1)/16f);
+    if(id==1){
+     halls.Panel(lowB,lowA,a,b,12);
+     halls.Panel(lowA+along,lowB+along,b+along,a+along,12);
+    }else{
+     halls.Panel(lowA,lowB,b,a,12);
+     halls.Panel(lowB+along,lowA+along,a+along,b+along,12);
+    }
+   }
+  }
+  int first=id==1?1:4;
+  Vector3 start=pts[first],end=pts[first+1];
+  Vector3 axis=(end-start).normalized,outward=Vector3.Cross(Vector3.up,axis);
+  var fascia=(start+end)*.5f+Vector3.up*8.5f+outward*7.2f;
+  halls.Quad(fascia,end-start,Vector3.up*1.36f,outward,12,0);
+  halls.Quad(fascia+Vector3.up*.68f-outward*3.6f,start-end,outward*7.2f,Vector3.up,12,0);
+  halls.Quad(fascia-Vector3.up*.68f-outward*3.6f,end-start,outward*7.2f,Vector3.down,1,0);
+  halls.Sign((start+end)*.5f+outward*.35f+Vector3.up*15,outward,32,8,6);
+  for(int i=0;i<=14;i++){
+   var p=Vector3.Lerp(start,end,i/14f);
+   halls.Box(p+outward*5.9f+Vector3.up*4,V(.62f,8,.62f),1);
+   halls.Box(p+outward*1.1f+Vector3.up*4,V(.35f,8,.35f),2);
+   halls.Quad(p+Vector3.up*4+outward*.05f,axis*.32f,Vector3.up*8,outward,1,0);
+  }
  }
  IEnumerator Downtown(){
-  city=true;
-  Shader.SetGlobalFloat("_City",1);
-  var asphalt=M("464851");
-  Surface("Shoreline",1,1,(i,j)=>V(-340+680*j,.025f,380-680*i),asphalt,.235f);
-  var facade=new Material(Resources.Load<Shader>("CityBlock"));
-  facade.mainTexture=Resources.Load<Texture2D>("pavement");
-  Mesh[] trees={MakeTree(0),MakeTree(1),MakeTree(2)};
-  var treeMat=foliage;
   Random.InitState(47);
-  for(int a=-4;a<4;a++){
-   for(int b=-4;b<4;b++){
-    Vector3 mid=V(96*a+48,0,96*b+88);
-    bool plaza=(a==-1||a==0)&&b==-1;
-    var blocks=new Panels();var street=new Panels();var heads=new Panels();
-    void Box(Panels g,Vector3 p,Vector3 d)=>g.Box(p,d,Quaternion.identity);
-    float shift=plaza?(a<0?-5:3):0;
-    Vector3 centre=mid+Vector3.right*shift;
-    Box(street,centre,V(76-2*Mathf.Abs(shift),.29f,76));
-    bool park=!plaza&&(a*7+b*3+60)%6==0;
-    if(!park)for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
-     float w=Random.Range(22,31)-Mathf.Abs(shift),d=Random.Range(23,31);
-     float h=Random.Range(4,16)*3.35f+4;
-     var pos=centre+V(i*(17-Mathf.Abs(shift)*.5f),0,j*17);
-     Box(blocks,pos+Vector3.up*h*.5f,V(w,h,d));
-     Box(blocks,pos+Vector3.up*(h+1.6f),V(w*.74f,3.2f,d*.71f));
-     Box(street,pos+Vector3.up*(h+3.89f),V(w*.35f,1.39f,d*.21f));
-     Box(street,pos+Vector3.up*4.23f,V(w+1.32f,.22f,d+1.32f));
-     Box(street,pos+Vector3.up*h,V(w+.64f,.46f,d+.64f));
+  var facade=new Material(Resources.Load<Shader>("CityBlock")){name="Songdo skyline"};
+  var paving=new Material(Resources.Load<Shader>("CityStreet")){name="Songdo waterfront"};
+  facade.mainTexture=paving.mainTexture=Resources.Load<Texture2D>("pavement");
+  paving.SetTexture("_Grass",Resources.Load<Texture2D>("grass"));
+  paving.SetTexture("_Signs",SignSheet());
+  Mesh[] trees={MakeTree(0),StreetTree(0),StreetTree(1)};
+  var tiles=new Dictionary<Vector2Int,CityTile>();
+  var atlas=new Wayfinder();
+  var network=new List<StreetSegment>();
+  var busStops=new List<Vector3>();
+  var lawns=new List<(Vector3[],Bounds)>();
+  var water=new List<(Vector3[],Bounds)>();
+  CityTile Tile(Vector3 p){
+   var k=Cell(p,240);
+   if(!tiles.TryGetValue(k,out var t))tiles[k]=t=new CityTile();
+   return t;
+  }
+  var ground=new DistrictMesh();
+  ground.Quad(V(0,-.155f,450),Vector3.right*3200,Vector3.forward*3400,Vector3.up,0,0);
+  ground.Install(transform,paving,0);
+  // Songdo.txt is compact, little-endian local geometry after four licence lines.
+  var text=Resources.Load<TextAsset>("Songdo").text;
+  int offset=0;
+  for(int i=0;i<4;i++)offset=text.IndexOf('\n',offset)+1;
+  using(var stream=new MemoryStream(System.Convert.FromBase64String(text.Substring(offset))))
+  using(var r=new BinaryReader(stream)){
+   int records=0;
+   while(stream.Position<stream.Length){
+    char kind=(char)r.ReadByte();
+    int n=r.ReadUInt16();float h=r.ReadUInt16()*.1f;int type=r.ReadByte();
+    var pts=new Vector3[n];
+    for(int i=0;i<n;i++)pts[i]=V(r.ReadInt16()*.1f,0,r.ReadInt16()*.1f);
+    var box=new Bounds(pts[0],Vector3.zero);
+    foreach(var pt in pts)box.Encapsulate(pt);
+    var tile=Tile(box.center);
+    if(kind=='r'||kind=='f'){
+     for(int i=1;i<n;i++){
+      Vector3 a=pts[i-1],b=pts[i],forward=(b-a).normalized,side=Vector3.Cross(Vector3.up,forward),p=(a+b)*.5f;
+      float len=(b-a).magnitude;
+      if(len<.05f)continue;
+      if(kind=='f'){
+       tile.land.Quad(p+Vector3.up*.005f,side*h,forward*(len+.66f),Vector3.up,1,0);
+       continue;
+      }
+      var road=new StreetSegment{a=a,forward=forward,length=len,radius=h*.5f,code=type};
+      var bounds=new Bounds(p,Vector3.zero);bounds.Encapsulate(a);bounds.Encapsulate(b);bounds.Expand(h*1.55f+2);
+      IndexArea(streets,road,bounds);
+      network.Add(road);atlas.Road(road,bounds);
+      Tile(p).asphalt.Road(p,side*h,forward*(len+h));
+     }
+    }else{
+     int[] tri=new int[r.ReadUInt16()];for(int j=0;j<tri.Length;j++)tri[j]=r.ReadUInt16();
+     if(kind=='s')busStops.AddRange(pts);
+     else if(kind=='b'){
+      Building(tile,pts,tri,box,h,type);
+      box.Expand(4);IndexArea(footprintIndex,pts,box);
+     }else if(kind=='w'){
+      tile.land.Lid(pts,tri,-.036f,11,0);
+      atlas.Water(pts,box);water.Add((pts,box));
+     }else{
+      tile.land.Lid(pts,tri,-.088f,5,0);
+      lawns.Add((pts,box));
+     }
     }
-    if(park){
-     var lawn=new Panels();Box(lawn,mid+Vector3.up*.14f,V(68,.09f,68));
-     var m=M("899565");lawn.Install(transform,m,9);
-    }
-    for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
-     var g=Node("Street tree",null,centre+V(i*(34.5f-Mathf.Abs(shift)),.13f,j*21));
-     g.gameObject.layer=10;g.localScale=Vector3.one*Random.Range(.55f,.99f);
-     g.gameObject.AddComponent<MeshFilter>().sharedMesh=trees[Random.Range(0,3)];
-     g.gameObject.AddComponent<MeshRenderer>().sharedMaterial=treeMat;
-    }
-    void Pole(Vector3 p,Vector3 arm){
-     Box(street,p+Vector3.up*3.72f,V(.14f,7.45f,.14f));
-     Box(street,p+Vector3.up*.5f,V(.3f,1,.3f));
-     Box(street,p+arm*.5f+Vector3.up*7.47f,V(Mathf.Abs(arm.x)+.15f,.14f,Mathf.Abs(arm.z)+.15f));
-     var size=V(.43f+Mathf.Abs(arm.x)*.21f,.14f,.43f+Mathf.Abs(arm.z)*.21f);
-     Box(street,p+arm+Vector3.up*7.42f,size);
-     Box(heads,p+arm+Vector3.up*7.33f,new Vector3(size.x,.047f,size.z));
-    }
-    for(int j=0;j<3;j++){
-     var p=mid+V(37.7f,0,-32+j*32);
-     if(plaza)p.x-=10;
-     Pole(p,Vector3.right*4.3f);
-     Pole(mid+V(-32+j*32,0,-37.7f),Vector3.back*4.3f);
-    }
-    if(!park)blocks.Install(transform,facade,13);
-    street.Install(transform,M("808586"),14);
-    heads.Install(transform,M("street"),14);
+    if(++records%220==0)yield return null;
    }
-   yield return null;
   }
-  var lines=new Panels();
-  for(int i=-3;i<=3;i++){
-   float x=4.8f*i-2.4f;
-   lines.Box(V(x,.032f,0),V(.112f,.009f,6.8f),Quaternion.identity);
-   for(int j=-1;j<=1;j+=2)lines.Box(V(x,.032f,3.4f*j),V(.79f,.009f,.11f),Quaternion.identity);
+  void Plant(Vector3 p,bool wild){
+   var g=Node("Songdo street tree",null,p);
+   g.gameObject.layer=10;g.localScale=Vector3.one*Random.Range(.84f,1.37f);
+   g.localRotation=Quaternion.Euler(0,Random.Range(0,360),0);
+   g.gameObject.AddComponent<MeshFilter>().sharedMesh=trees[Random.Range(wild?0:1,3)];
+   g.gameObject.AddComponent<MeshRenderer>().sharedMaterial=foliage;
+   if(wild)return;
+   var mesh=Tile(p).detail;
+   mesh.Box(p+Vector3.up*.02f,V(1.46f,.22f,1.46f),1);
+   mesh.Box(p+Vector3.up*.13f,V(1.25f,.062f,1.25f),4);
   }
-  lines.Install(transform,M("f5f2dd"),12);
-  walker=V(-2.4f,0,7.3f);look=180;pitch=9;
- }
- void SelectCar(bool useTucson,bool approach){
-  if(moving||mode!=3)return;
-  if(isTucson!=useTucson){
-   if(isTucson)tucsonPaint=paint;else santaPaint=paint;
-   foreach(var p in groups)if(p.Key.StartsWith("wheel"))p.Value.gameObject.SetActive(true);
-   car=useTucson?tucson:santa;groups=useTucson?tucsonParts:santaParts;
-   hinge=useTucson?tucsonHinge:santaHinge;paint=useTucson?tucsonPaint:santaPaint;
-   car.gameObject.SetActive(true);
-   cluster.SetParent(car,false);cluster.localPosition=V(-.41f,useTucson?1.149f:1.196f,.476f);lastDisplay=-1;lastHUD=-1;
-   yaw=car.eulerAngles.y;v=turn=0;System.Array.Clear(spin,0,4);
+  void Pole(Vector3 p,Vector3 arm,int sign=0){
+   var tile=Tile(p);
+   var mesh=tile.detail;
+   var up=Vector3.up;
+   var lamp=p+arm+up*7.33f;
+   var rot=Quaternion.LookRotation(arm);
+   mesh.Box(p+up*3.62f,V(.15f,7.7f,.15f),2);
+   mesh.Box(p+up*.4f,V(.315f,1.16f,.315f),2);
+   Vector3 normal=Vector3.Cross(up,arm.normalized);
+   for(int s=-1;s<=1;s+=2){
+    var dir=normal*s;
+    mesh.Quad(p+arm*.5f+up*7.48f+dir*.06f,arm*s,up*.147f,dir,2,0);
+    if(sign>0)mesh.Sign(p+arm.normalized*1.81f+up*5.98f+dir*.082f,dir,3.86f,.965f,sign);
+   }
+   mesh.Box(lamp+up*.13f,V(.72f,.2f,.72f),2);
+   tile.heads.Box(lamp,V(.68f,.07f,.68f),rot);
+   atlas.Light(lamp);streetLights.Add(lamp);
   }
-  if(approach){walker=car.TransformPoint(V(-1.85f,0,-.2f));look=yaw+90;pitch=14;}
+  // Railings across roads clipped by the finite play area.
+  void Barrier(Vector3 p,Vector3 f,float radius){
+   if(p.x>-784.9f&&p.x<824.9f&&p.z>-624.9f&&p.z<1524.9f)return;
+   var right=Vector3.Cross(Vector3.up,f);var mesh=Tile(p).detail;
+   var fence=p+f*(radius-.2f)+Vector3.up*.88f;
+   for(int j=-1;j<=1;j+=2){
+    mesh.Quad(fence,right*(radius*1.98f*j),Vector3.up*.73f,-f*j,13,0);
+    mesh.Box(fence+right*(radius*.73f*j)-Vector3.up*.35f,V(.15f,1.38f,.15f),2);
+   }
+  }
+  int index=0;
+  foreach(var span in network){
+   if(++index%200==0)yield return null;
+   int roadClass=span.code%4;
+   Barrier(span.a,-span.forward,span.radius);
+   Barrier(span.a+span.forward*span.length,span.forward,span.radius);
+   if(roadClass==0)continue;
+   Vector3 f=span.forward,right=Vector3.Cross(Vector3.up,f),a=span.a;
+   float rad=span.radius,len=span.length;
+   var mesh=Tile(a+f*(len*.5f)).detail;
+   void Stripe(float u,float v,float width,float length,int style=9){
+    mesh.Quad(a+f*u+right*v+Vector3.up*.044f,right*width,f*length,Vector3.up,style,0);
+   }
+   // Use the lane count implied by width, reserving the double yellow line
+   // for undivided two-way streets. Keep intersection approaches clear.
+   bool divided=roadClass==1;
+   int lanes=divided?Mathf.Max(2,Mathf.RoundToInt(rad*2/3.4f)):rad>5.9f?4:2;
+   if(len>24){
+    float offsetMark=len>67?13:7;
+    for(int s=-1;s<=1;s+=2){
+     Stripe(len*.5f,s*(rad-.31f),.133f,len-offsetMark*2,divided&&s<0?10:9);
+     if(!divided)Stripe(len*.5f,s*.122f,.124f,len-offsetMark*2,10);
+    }
+    for(int j=1;j<lanes;j++){
+     if(!divided&&j*2==lanes)continue;
+     for(float u=offsetMark+1.8f;u<len-offsetMark;u+=8)
+      Stripe(u,(j*2f/lanes-1)*rad,.135f,3.27f);
+    }
+    if(len>67&&span.code>=32){
+     for(float x=-rad+.6f;x<rad-.3f;x+=1.01f)Stripe(9,x,.48f,3.62f);
+     Stripe(12.1f,divided?0:-rad*.5f,divided?2*rad-.57f:rad-.57f,.31f);
+    }
+   }
+   for(float along=17;along<len-9;along+=34){
+    float side=divided?1:((int)(along/34)%2==0?1:-1);
+    Vector3 pole=a+f*along+right*(side*(rad+.94f));
+    if(!Driveable(pole,-.33f)&&!BuildingAt(pole,.35f))Pole(pole,-right*side*3.4f,along<18?span.code>>2:0);
+    var sapling=pole+right*(side*1.26f)+f*7.9f;
+    if(!Driveable(sapling,-1.2f)&&!BuildingAt(sapling,1.52f))Plant(sapling,false);
+   }
+  }
+  foreach(var stop in busStops){
+   float nearest=36;
+   Vector3 normal=Vector3.zero,back=Vector3.zero;
+   foreach(var lane in network){
+    if(lane.code%4==0)continue;
+    float u=Mathf.Clamp(Vector3.Dot(stop-lane.a,lane.forward),0,lane.length);
+    var centre=lane.a+lane.forward*u;
+    float d=(stop-centre).magnitude;
+    if(d>=nearest)continue;
+    nearest=d;
+    normal=Vector3.Cross(Vector3.up,lane.forward);
+    if(Vector3.Dot(stop-centre,normal)>0)normal=-normal;
+    back=centre-normal*(lane.radius+2.89f);
+   }
+   if(nearest>=36||BuildingAt(back,.88f)||Driveable(back,-2.5f))continue;
+   var across=Vector3.Cross(normal,Vector3.up);var up=Vector3.up;
+   var mesh=Tile(back).detail;
+   mesh.Quad(back+up*1.39f,across*4.7f,up*2.57f,normal,7,0);
+   mesh.Quad(back+up*1.39f,-across*4.7f,up*2.57f,-normal,7,0);
+   mesh.Quad(back+up*2.73f+normal*.84f,across*5,-normal*2.16f,up,1,0);
+   mesh.Quad(back+up*2.71f+normal*.84f,across*5,normal*2.16f,-up,2,0);
+   mesh.Quad(back+up*2.68f+normal*1.92f,across*5,up*.18f,normal,2,0);
+   mesh.Quad(back+up*.48f+normal*.48f,across*3.6f,-normal*.52f,up,3,0);
+   mesh.Quad(back+up*.4f+normal*.74f,across*3.6f,up*.167f,normal,3,0);
+   for(int j=-1;j<=1;j+=2){
+    mesh.Box(back+across*(2.3f*j)+up*1.28f,V(.135f,2.9f,.135f),2);
+    mesh.Box(back+across*(1.53f*j)+up*.19f+normal*.54f,V(.11f,.63f,.25f),2);
+   }
+   mesh.Sign(back+normal*.03f+up*2.13f,normal,2.15f,.54f,4);
+  }
+  // Park plantings follow the polygons; leave the mapped waterways open.
+  foreach(var item in lawns){
+   Bounds box=item.Item2;
+   int attempts=Mathf.Clamp((int)(box.size.x*box.size.z/650),3,220);
+   for(int i=0;i<attempts;i++){
+    Vector3 p=V(Random.Range(box.min.x,box.max.x),0,Random.Range(box.min.z,box.max.z));
+    if(!Inside(item.Item1,p,0)||Driveable(p,-1)||BuildingAt(p,1))continue;
+    bool wet=false;
+    foreach(var lake in water)if(lake.Item2.Contains(p)&&Inside(lake.Item1,p,0)){wet=true;break;}
+    if(!wet)Plant(p,true);
+   }
+  }
+  yield return null;
+  var lot=Tile(Vector3.zero);
+  lot.asphalt.Road(V(1,0,8.8f),Vector3.right*88,Vector3.forward*61.6f);
+  lot.asphalt.Road(V(81,0,8.8f),Vector3.right*52,Vector3.forward*61.6f);
+  var plaza=lot.detail;
+  void ParkingRow(float x,float z,int count,float width){
+   for(int i=0;i<=count;i++){
+    var p=V(x+width*i,.041f,z);
+    plaza.Quad(p,Vector3.right*.111f,Vector3.forward*6.22f,Vector3.up,9,0);
+    for(int j=-1;j<=1;j+=2)plaza.Quad(p+Vector3.forward*3.11f*j,Vector3.right*.69f,Vector3.forward*.105f,Vector3.up,9,0);
+   }
+  }
+  ParkingRow(-12,0,4,4.8f);
+  foreach(float z in new[]{-13.4f,21.9f}){
+   ParkingRow(-31,z,23,2.77f);
+   ParkingRow(67,z,10,2.77f);
+  }
+  // Parking signage and illuminated planted islands flank both exits.
+  foreach(float x in new[]{-44.9f,49.5f,109.2f}){
+   for(int i=0;i<4;i++){
+    Vector3 p=V(x,0,-17+13*i);
+    if(i%2==0)Plant(p,false);else Pole(p,Vector3.right*(x<0?3.3f:-3.3f));
+   }
+   Vector3 sign=V(x,0,30);
+   plaza.Box(sign+Vector3.up*2,V(.16f,4,.16f),2);
+   for(int d=-1;d<=1;d+=2)plaza.Sign(sign+V(0,3.58f,d*.093f),Vector3.forward*d,1.5f,1.5f,5);
+  }
+  // Planted beds and short bollards along the exhibition hall forecourt.
+  // The public driveway across the northern edge remains clear.
+  for(int j=-4;j<=7;j++){
+   float x=j*12+4;
+   if(Mathf.Abs(x)<8)continue;
+   var at=V(x,0,47.8f);
+   if(Driveable(at,-3)||BuildingAt(at,3))continue;
+   plaza.Box(at+Vector3.up*.07f,V(10.4f,.39f,3.48f),1);
+   plaza.Box(at+Vector3.up*.286f,V(10.18f,.11f,3.25f),5);
+   Plant(at+V(-2.52f,.32f,0),false);
+   Plant(at+V(2.4f,.32f,.51f),false);
+   if(j%3==0)Pole(at+Vector3.back*2.66f,Vector3.back*3.45f);
+   for(int m=-2;m<=2;m++){
+    var post=at+V(m*2.47f,.315f,-5.22f);
+    plaza.Box(post,V(.17f,.93f,.17f),2);
+    plaza.Box(post+Vector3.up*.346f,V(.177f,.071f,.177f),10);
+   }
+  }
+  // Turn arrows point to the through aisle. No selection trigger is required.
+  foreach(float x in new[]{-25f,24f,84f}){
+   var p=V(x,.044f,30);
+   plaza.Quad(p+Vector3.back*1.5f,Vector3.right*.24f,Vector3.forward*3,Vector3.up,9,0);
+   plaza.Quad(p,Vector3.right*4,Vector3.forward*.24f,Vector3.up,9,0);
+   for(int dir=-1;dir<=1;dir+=2)for(int arm=-1;arm<=1;arm+=2){
+    var along=V(.86f*dir,0,.72f*arm);
+    plaza.Quad(p+V(2*dir,0,0)-along*.5f,Vector3.Cross(Vector3.up,along)*.22f,along,Vector3.up,9,0);
+   }
+  }
+  plaza.Box(V(-2.4f,2.7f,45.3f),V(.18f,5.7f,.18f),2);
+  plaza.Sign(V(-2.4f,4.89f,45.18f),Vector3.back,6,1.5f,7);
+
+  foreach(int x in new[]{-36,-21,16,31}){
+   Plant(V(x,0,-24.1f),false);
+   Pole(V(x+5,0,-24.1f),Vector3.forward*4.2f);
+  }
+  var marker=V(-2.4f,3.48f,-23.6f);
+  for(int j=-1;j<=1;j+=2)plaza.Box(marker+V(j*4,-1.3f,0),V(.2f,4.86f,.2f),2);
+  plaza.Box(marker,V(11,2.79f,.236f),1);
+  plaza.Sign(marker+Vector3.forward*.123f,Vector3.forward,10.85f,2.7f,15);
+  atlas.Install();
+  int installed=0;
+  foreach(var t in tiles.Values){
+   t.facades.Install(transform,facade,13);
+   t.land.Install(transform,paving,13);
+   t.detail.Install(transform,paving,14);
+   t.asphalt.Install(transform,M("464851"),13,true);
+   if(t.heads.v.Count>0)t.heads.Install(transform,M("street"),14);
+   if(++installed%18==0)yield return null;
+  }
  }
 }

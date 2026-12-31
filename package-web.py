@@ -5,6 +5,7 @@ dst=Path(sys.argv[1]) if len(sys.argv)>1 else root/'dist'
 dst.mkdir(parents=True,exist_ok=True)
 for f in dst.glob("unity-*.bin"): f.unlink()
 shutil.copytree(root/'Player',dst,dirs_exist_ok=True)
+shutil.copyfile(root/'Assets'/'Resources'/'Songdo.txt',dst/'songdo.txt')
 build={'files':{},'bytes':0}
 for key,ext,mime in [('loader','loader.js','application/javascript'),('dataUrl','data.unityweb','application/octet-stream'),('frameworkUrl','framework.js.unityweb','application/javascript'),('codeUrl','wasm.unityweb','application/wasm')]:
  data=(root/'Web'/'Build'/('Web.'+ext)).read_bytes()

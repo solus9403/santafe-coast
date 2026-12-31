@@ -12,6 +12,7 @@ const sensitivity=document.querySelector('#sensitivity');
 const captureButton=document.querySelector('#capture');
 const delta=window.coastPointer=[0,0];
 let playing=false,started=false,edgeMode=false,edgeSpeed=0;
+let testPreview=new URLSearchParams(location.search).has('test');
 const edgeButton=document.querySelector('#edgeMode');
 function setEdge(enabled){
  edgeMode=enabled;edgeSpeed=0;
@@ -31,11 +32,12 @@ const locked=()=>document.pointerLockElement===pointerCanvas;
 function clearMotion(){delta[0]=delta[1]=0}
 function refreshPointer(){
  clearMotion();
- controls.hidden=!playing||locked()||edgeMode;
+ controls.hidden=!playing||locked()||edgeMode||testPreview;
  if(locked())pointerCanvas.focus({preventScroll:true});
 }
 function capture(){
  if(locked())return;
+ testPreview=false;
  pointerCanvas.focus({preventScroll:true});
  try{
   const request=pointerCanvas.requestPointerLock();
@@ -76,7 +78,11 @@ document.addEventListener('pointerlockerror',lockError);
 window.addEventListener('keydown',event=>{
  if(!started||event.code!=='Tab'||event.ctrlKey||event.metaKey||event.altKey)return;
  event.preventDefault();event.stopImmediatePropagation();
- if(!event.repeat){if(locked()||edgeMode)release();else capture()}
+ if(!event.repeat){
+  if(testPreview){testPreview=false;refreshPointer()}
+  else if(locked()||edgeMode)release();
+  else capture();
+ }
 },true);
 window.addEventListener('blur',release);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
@@ -101,7 +107,7 @@ pointerCanvas.addEventListener('click',e=>{
 });
 function startLook(){
  started=true;
- if(!new URLSearchParams(location.search).has('test'))capture();
+ if(!testPreview)capture();
 }
 function readyLook(){
  playing=true;

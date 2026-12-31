@@ -21,7 +21,7 @@ start.onclick=async()=>{
  await new Promise((ok,fail)=>{let s=document.createElement('script');s.onload=ok;s.onerror=fail;s.src=config.loader;document.body.append(s)});
  delete config.loader;
  let seatedAt=0,report='';
- const stages={lighting:'조명',vehicle:'차량',materials:'소재',terrain:'해안 지형',road:'도로',render:'첫 화면'};
+ const stages={lighting:'조명',vehicle:'차량',materials:'소재',terrain:'주변 환경',road:'도로',render:'첫 화면'};
  const ready=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error('화면 준비가 지연됩니다. 다른 3D 탭을 닫고 다시 시도하세요.')),120000);
   window.addEventListener('coast-stage',({detail})=>{
@@ -30,7 +30,7 @@ start.onclick=async()=>{
    if(detail.startsWith('close '))document.querySelector('header small').textContent=detail;
    if(detail==='ready'){clearTimeout(timer);resolve()}
    if(stages[detail]){bar.value=.86+.02*Object.keys(stages).indexOf(detail);msg.textContent=stages[detail]+' 준비 중…'}
-   if(location.search.includes('test=drive')){
+   if(location.search.includes('test=drive')||location.search.includes('test=enter')){
     if(detail==='seated')seatedAt=performance.now();
     if(detail.startsWith('drive ')){
      const seconds=(performance.now()-seatedAt)/1000;
@@ -54,7 +54,7 @@ start.onclick=async()=>{
  quality.addEventListener('change',resizePlayer);
  resizePlayer();
  const caption=document.querySelector('header small');
- if(!['drive','close'].includes(new URLSearchParams(location.search).get('test'))){
+ if(!['drive','enter','close'].includes(new URLSearchParams(location.search).get('test'))){
   let previous=performance.now(),frames=0;
   function measure(now){
    frames++;
