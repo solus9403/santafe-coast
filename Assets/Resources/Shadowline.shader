@@ -20,9 +20,9 @@ CGPROGRAM
 #pragma target 3.0
 #include "Windows.cginc"
 sampler2D _MainTex,_MR,_Normal,_Sky;
-float4 _Sky_HDR;
+float4 _Sky_HDR;float _ActiveTucson;
 float4 _Tint;float _Apply,_Matte,_Wheel,_Brake;
-struct Input {float2 uv_MainTex;float3 local;float visibility;float3 worldRefl;float3 viewDir;INTERNAL_DATA};
+struct Input {float2 uv_MainTex;float3 local;float visibility;float3 worldPos;float3 worldRefl;float3 viewDir;INTERNAL_DATA};
 void vert(inout appdata_full v,out Input o){UNITY_INITIALIZE_OUTPUT(Input,o);o.local=v.vertex.xyz;o.visibility=v.color.a;}
 #include "CoastLight.cginc"
 void finishCoast(Input i, SurfaceOutputStandard o,inout fixed4 col){
@@ -79,7 +79,18 @@ float3 n=UnpackNormal(tex2D(_Normal,uv));
 o.Normal=normalize(float3(n.xy*(1-.966*max(mask,glassZone)),max(.2,n.z)));
 o.Occlusion=lerp(.47,1,lerp(IN.visibility,.97,shoulder*.82))*lerp(.71,1,smoothstep(.22,.82,y+_Wheel*.42));
 o.Emission=_CoastTint*a*smoothstep(.78,.94,b)*.36*(1-mask);
-o.Emission+=lamp*lerp(float3(.42,.005,.009),float3(1,.075,.055),_Brake);
+o.Emission+=lamp*lerp(float3(.33+.48*_Darkness,.008,.012),float3(1.45,.14,.075),_Brake);
+float forward=step(1.98,z)*(1-_Wheel);
+float strip=(1-smoothstep(.012,.023,abs(y-.993)))*(1-smoothstep(.67,.72,x));
+float pillar=(1-smoothstep(.026,.045,abs(x-.78)))*smoothstep(.717,.748,y)*(1-smoothstep(.984,1.01,y));
+float lens=(1-smoothstep(.072,.108,abs(x-.613)))*(1-smoothstep(.026,.05,abs(y-.779)));
+float led=forward*max(max(strip,pillar)*(.21+.79*_Darkness),lens*_Darkness*(1+.65*_HighBeam*(1-_ActiveTucson)));
+o.Emission+=float3(.82,.93,1)*led;
+float reverseLens=step(z,-2.42)*step(.4,x)*step(x,.68)*(1-smoothstep(.013,.022,abs(y-.575)));
+o.Emission+=reverseLens*(1-_ActiveTucson)*_Reverse*float3(.92,.98,1);
+float3 toLight=_StreetPos-IN.worldPos;
+float street=exp2(-dot(toLight,toLight)*.017)*_Darkness;
+o.Emission+=street*float3(1,.74,.49)*(.13+.84*o.Albedo)*saturate(.25+y*.44);
 float3 ray=normalize(WorldReflectionVector(IN,o.Normal));
 float2 sphere=float2(.5-atan2(ray.z,ray.x)*.15915494,1-acos(clamp(ray.y,-1,1))*.31830989);
 half4 panorama=tex2Dlod(_Sky,float4(sphere,0,2.25+5*(1-o.Smoothness)));

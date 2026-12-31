@@ -3,6 +3,7 @@ function showClock(){
  const m=Math.round(Number(coastHour.value)*60);
  document.querySelector('#clockValue').value=[Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
+if(new URLSearchParams(location.search).has('night'))coastHour.value='22';
 coastHour.oninput=showClock;
 showClock();
 const pointerCanvas=document.querySelector('canvas');

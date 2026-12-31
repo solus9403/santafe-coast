@@ -15,3 +15,6 @@ https://polyhaven.com/a/aerial_grass_rock
 https://polyhaven.com/a/kloppenheim_06_puresky
 All trademarks and vehicle design rights belong to their respective owners.
 Unity runtime and dependencies are subject to their own terms.
+
+Tucson body and interior, dashboard display and urban geometry: original procedural approximations for this simulator. Shared wheel assemblies and materials as credited above.
+Tucson dimensions reference: https://org1.hyundai.com/contents/repn-car/catalog/spec/tucson-27fc-spec.pdf

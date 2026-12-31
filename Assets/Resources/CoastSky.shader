@@ -25,6 +25,10 @@ Shader "Coast/Panorama" {
    }
    half4 frag(SkyVertex i):SV_Target {
     float3 d=normalize(i.dir);
+    if(_Day<=0){
+     half3 dark=lerp(half3(.178,.232,.344),half3(.035,.059,.124),smoothstep(0,.58,d.y));
+     return half4(CoastGrade(dark),1);
+    }
     float2 uv=float2(.5-atan2(d.z,d.x)*.15915494,1-acos(clamp(d.y,-1,1))*.31830989);
     // Use the short angular distance across the longitude seam for mip selection.
     float2 dx=ddx(uv),dy=ddy(uv);

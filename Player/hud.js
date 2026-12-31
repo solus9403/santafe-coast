@@ -18,12 +18,20 @@ const selectors=cameras.slice(0,3).map((name,i)=>{
  const b=hudButton(views,name,10+i);b.textContent=name;return b;
 });
 const enter=hudButton(panel,'운전석 탑승',13);enter.textContent='E　운전석 탑승';enter.className='enter';
+const garage=document.createElement('div');garage.className='garage';panel.append(garage);
+hudButton(garage,'싼타페 선택',14).textContent='Z　싼타페';
+hudButton(garage,'투싼 선택',15).textContent='X　투싼';
 const output=panel.querySelector('output'),finishLabel=panel.querySelector('span');
 function updateHUD(detail){
  panel.hidden=detail==='hud hide';
  if(panel.hidden)return;
- const [,paint,mode,near,speed]=detail.split(' ').map(Number);
- finishLabel.textContent=cameras[mode].toUpperCase()+'　·　'+finishes[paint];
+ const [,paint,mode,near,speed,tucson,lot]=detail.split(' ').map(Number);
+ garage.hidden=mode!==3||!lot;
+ const custom=tucson?'Copper':'Baja Sand';
+ swatches[0].style.backgroundColor=tucson?'#ad583c':'#c2ac88';
+ swatches[0].title=custom;swatches[0].setAttribute('aria-label',custom);
+ swatches[9].hidden=!!tucson;
+ finishLabel.textContent=(tucson?'TUCSON':'SANTA FE')+'　·　'+(paint===0?custom:finishes[paint]);
  swatches.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===paint)));
  views.hidden=mode===3;enter.hidden=mode!==3||!near;
  selectors.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));

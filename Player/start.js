@@ -3,7 +3,7 @@ document.querySelector('#full').onclick=()=>document.fullscreenElement?document.
 start.onclick=async()=>{
  startLook();start.disabled=true;start.hidden=true;bar.hidden=false;
  let received=0;
- function progress(v){bar.value=v;msg.textContent='해안도로 준비 중 · '+Math.floor(v*100)+'%'}
+ function progress(v){bar.value=v;msg.textContent='주행 준비 중 · '+Math.floor(v*100)+'%'}
  progress(0);
  try{
  if(!window.WebAssembly||!window.WebGL2RenderingContext)throw Error('WebGL 2가 지원되는 브라우저에서 열어 주세요.');

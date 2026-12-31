@@ -2,7 +2,8 @@
 #define COAST_LIGHT
 float3 _CoastSun;
 half3 _CoastTint;
-half _Day,_Dusk;
+half _Day,_Dusk,_Darkness,_HighBeam,_Braking,_Reverse;
+float3 _StreetPos;
 half3 CoastGrade(half3 c){
  // Keep the contrast curve monotone at solar and water glints.
  c=clamp(c,0,1.18);
@@ -17,6 +18,7 @@ float CoastBeam(float2 p){
  return smoothstep(-.62,.68,sin(p.x)+.78*sin(p.y)+.44*sin(p.x*2.7+p.y));
 }
 half3 CoastScatter(float3 delta){
+ if(_Day<=0)return half3(0,0,0);
  float d=max(.01,length(delta)); float3 ray=delta/d;
  d=min(220,d);
  float dy=max(-1.5,ray.y*d*.052);

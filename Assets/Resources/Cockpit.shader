@@ -11,7 +11,7 @@ SubShader {
  #pragma surface surf Standard noforwardadd finalcolor:finishCoast
  #pragma target 3.0
  sampler2D _MainTex,_MR,_Normal;
- struct Input {float2 uv_MainTex;float4 color:COLOR;};
+ struct Input {float2 uv_MainTex;float4 color:COLOR;float3 worldPos;};
  #include "CoastLight.cginc"
 void finishCoast(Input i, SurfaceOutputStandard o,inout fixed4 col){
  col.rgb=CoastGrade(col.rgb);
@@ -26,7 +26,13 @@ void surf(Input i,inout SurfaceOutputStandard o){
   o.Smoothness=clamp(.92-mr.g*mr.g*.83,.21,.84);
   o.Metallic=mr.b;
   o.Occlusion=lerp(.55,1,i.color.a);
-  o.Emission=a*(.12+.42*smoothstep(.49,.87,max(a.b,a.g)));
+  float3 p=mul(unity_WorldToObject,float4(i.worldPos,1)).xyz;
+  float band=abs(p.y-(1.018+.022*p.x));
+  float dash=smoothstep(.35,.46,p.z)*(1-smoothstep(.72,.84,p.z));
+  float trim=(1-smoothstep(.002,.006,band))+.26*exp2(-band*42);
+  float foot=exp2(-abs(p.y-.48)*6)*smoothstep(.22,.46,p.z);
+  o.Emission=a*(.10+.56*smoothstep(.49,.87,max(a.b,a.g)));
+  o.Emission+=_Darkness*(trim*dash*half3(.024,.46,.63)+foot*half3(.027,.055,.12));
  }
  ENDCG
 }
