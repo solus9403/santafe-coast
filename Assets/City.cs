@@ -245,6 +245,24 @@ public partial class Drive {
    float plinth=store?4:0;
    if(store)blocks.Quad((a+b)*.5f+up*2,delta,up*4,normal,4,seed);
    blocks.Panel(a+up*plinth,b+up*plinth,top[j]+up*h,top[i]+up*h,style,seed);
+   // Deep curtain-wall fins and projecting floor bands break up the long elevations.
+   if(length>8 && (h>42||id==1||id==2)){
+    int bays=Mathf.Clamp(Mathf.RoundToInt(length/(id==0?6:3)),2,48);
+    var finAxis=delta.normalized;
+    for(int k=1;k<bays;k++){
+     float f=(float)k/bays;
+     var foot=Vector3.Lerp(a,b,f)+up*plinth;
+     var cap=Vector3.Lerp(top[i],top[j],f)+up*h;
+     var fin=normal*(id==0?.32f:.59f);
+     land.Panel(foot,foot+fin,cap+fin,cap,2);
+     land.Panel(foot+fin,foot+fin+finAxis*.15f,cap+fin+finAxis*.15f,cap+fin,12);
+    }
+    for(float level=7.35f;level<h-1;level+=id==0?13.4f:3.35f){
+     var l=Vector3.Lerp(a,top[i],level/h)+up*level+normal*.17f;
+     var r=Vector3.Lerp(b,top[j],level/h)+up*level+normal*.17f;
+     land.Panel(l,r,r+up*.32f,l+up*.32f,2);
+    }
+   }
    if(id==5){
     // Broad diagonal cut-outs at the top of G Tower.
     blocks.Panel(a+normal*.15f+up*(h-37),b+normal*.15f+up*(h-9),b+normal*.15f+up*h,a+normal*.15f+up*h,5,seed);
@@ -283,7 +301,7 @@ public partial class Drive {
    var span=id==1?Vector3.forward*43.5f:V(35.6f,0,-1.45f);
    Vector3 Roof(int s){
     float t=s/16f;
-    return anchor+t*span+Vector3.up*(Mathf.Sin(Mathf.PI*t)*(id==1?12:8)+.4f);
+    return anchor+t*span+Vector3.up*(Mathf.Lerp(Mathf.Sin(Mathf.PI*t),1-Mathf.Abs(2*t-1),.74f)*(id==1?14:10)+.4f);
    }
    for(int s=0;s<16;s++){
     Vector3 a=Roof(s),b=Roof(s+1);

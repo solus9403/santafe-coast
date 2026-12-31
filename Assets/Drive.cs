@@ -522,7 +522,8 @@ public partial class Drive:MonoBehaviour{
   if(city){
    float pad=halfWidth[activeCar]+.08f;
    var extent=car.forward*(halfLength[activeCar]-pad+.12f);
-   if(!Driveable(car.position,pad)||!Driveable(car.position-extent,pad)||!Driveable(car.position+extent,pad))return false;
+   // Street masks only control decoration. Sample the swept body against buildings.
+   return !BuildingAt(car.position,pad)&&!BuildingAt(car.position-extent,pad)&&!BuildingAt(car.position+extent,pad);
   }
   for(int i=0;i<FleetSize;i++){
    if(i==activeCar||(cars[i].position-car.position).sqrMagnitude>36)continue;
@@ -530,7 +531,7 @@ public partial class Drive:MonoBehaviour{
   }
   return true;
  }
- bool Safe(Vector3 p){if(city)return Driveable(p,.18f);var dir=p-V(310,0,0);float r=dir.magnitude-Offset(Mathf.Atan2(dir.z,-dir.x));return r>101.85f&&r<113.72f;}
+ bool Safe(Vector3 p){if(city)return !BuildingAt(p,.18f);var dir=p-V(310,0,0);float r=dir.magnitude-Offset(Mathf.Atan2(dir.z,-dir.x));return r>101.85f&&r<113.72f;}
  void EnterExit(){
  FocusDoor();
  if(moving||Mathf.Abs(v)>.1f||(mode==3&&!Near()))return;

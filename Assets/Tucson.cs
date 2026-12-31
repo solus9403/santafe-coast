@@ -160,11 +160,11 @@ public partial class Drive {
    },true);
   }
   foreach(int side in new[]{-1,1}){
-   float x=(width*.5f-.108f)*side;
+   float x=(width*.5f-.171f)*side;
    foreach(bool front in new[]{true,false}){
     float z=front?(post+nose)*.5f:(post-1.28f)*.5f,len=front?nose-post:post+1.28f;
     var pan=front&&side<0?inside:trim;var pad=front&&side<0?lining:seats;
-    pan.Box(V(x,.765f,z),V(.066f,belt-.466f,len-.024f),Quaternion.identity);
+    pan.Box(V(x,.737f,z),V(.039f,belt-.493f,len-.024f),Quaternion.identity);
     pad.Box(V(x-.045f*side,.86f,z),V(.039f,.221f,len-.062f),Quaternion.identity);
     pan.Box(V(x-.071f*side,.781f,z),V(.086f,.053f,len*.7f),Quaternion.identity);
     float sx=.424f*side,sz=front?-.26f:-1.29f;

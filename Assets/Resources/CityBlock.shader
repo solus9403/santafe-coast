@@ -61,7 +61,16 @@ Shader "City/Facade" {
   glass+=half3(.14,.19,.22)*reflection*reflection;
   float blind=step(.52,occupied)*smoothstep(.98-occupied*.61,1-occupied*.61,cell.y);
   glass=lerp(glass,half3(.37,.41,.44),blind*.67);
+  // Reflected skyline in the low-e glazing, with paired spandrels and recessed shop bays.
+  float3 reflected=reflect(-eye,n);
+  float tower=coastHash(floor(float2(reflected.x,reflected.z)*13)+seed);
+  float skyline=1-smoothstep(.24*tower-.035,.24*tower+.035,reflected.y);
+  glass*=1-.3*skyline*(1-blind);
+  float slab=1-smoothstep(.14,.19,cell.y);
+  glass=lerp(glass,half3(.105,.209,.232),slab*.67*(1-store));
   glass*=.75+.25*recess;
+  glass+=half3(.046,.073,.075)*smoothstep(.56,.91,seed);
+  glass*=1-store*.32*(1-smoothstep(.02,.055,abs(frac(uv.x*.34+eye.x*.21)-.5)));
   float floorLip=smoothstep(.16,.19,cell.y);
   float light=max(store*.8,step(.65,occupied)*(.65+.33*blind));
   half3 warm=lerp(half3(.99,.73,.41),half3(.7,.84,.94),frac(occupied*9.3));
@@ -69,7 +78,7 @@ Shader "City/Facade" {
   c+=warm*light*pane*(.055+.735*_Darkness)*lerp(.35,1,floorLip);
   c*=1-.46*mullion*pane*step(.5,style)*(1-smoothstep(.014,.09,aa.x));
   c*=.69+.31*smoothstep(0,1.3,p.y);
-  float fog=1-exp(-dist*.0025);
+  float fog=1-exp(-dist*.00168);
   return half4(CoastGrade(lerp(c,unity_FogColor.rgb,fog)),1);
  }
  ENDCG

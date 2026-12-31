@@ -24,7 +24,15 @@ SubShader {
  float4 _Tint,_Sky_HDR;
  half _Model,_Apply,_Matte,_Metallic,_Rim,_Brake,_Active;
  struct Input {float2 uv_MainTex; float3 local; float3 worldPos; float3 worldRefl; float3 viewDir; INTERNAL_DATA};
- void vert(inout appdata_full v,out Input i){UNITY_INITIALIZE_OUTPUT(Input,i);i.local=v.vertex.xyz;}
+ void vert(inout appdata_full v,out Input i){UNITY_INITIALIZE_OUTPUT(Input,i);i.local=v.vertex.xyz;
+  // Soften scanned ripples without moving the silhouette or separating the door seam.
+  float3 p=i.local;
+  float flank=smoothstep(.8,.91,abs(p.x))*smoothstep(.64,.96,abs(v.normal.x))
+    *smoothstep(.43,.68,p.y)*(1-smoothstep(1.04,1.2,p.y))*(1-smoothstep(1.69,2.16,abs(p.z)));
+  float top=smoothstep(.76,.98,v.normal.y)*smoothstep(.99,1.15,p.y)*smoothstep(.86,1.36,p.z);
+  float3 side=normalize(float3(sign(p.x),.14*(p.y-.85),.055*p.z));
+  float3 N=normalize(lerp(lerp(v.normal,side,.63*flank),float3(0,.985,.17),.47*top));
+  v.normal=N;v.tangent.xyz=normalize(v.tangent.xyz-N*dot(N,v.tangent.xyz)+float3(1e-6,0,0));}
  void finish(Input i,SurfaceOutputStandard o,inout fixed4 c){c.rgb=CoastGrade(c.rgb);}
  float band(float a,float l,float h){return step(l,a)*step(a,h);}
  float lineMask(float d,float halfWidth){return 1-smoothstep(halfWidth,halfWidth+.008,abs(d));}
@@ -79,13 +87,22 @@ SubShader {
   float light=max(red,step(z,-2.22)*(tuc*tailT+gen*tailG+buick*tailB));
   float reverse=step(z,-2.27)*lineMask(y-.651,.012)*band(x,.49,.694);
   float exclude=saturate(grille+plate+badge+light+led+lamp*(1-smoothstep(.43,.77,Y)));
+  // A continuous body-colour layer across baked shadows, handles and both UV islands.
+  float flank=smoothstep(.775,.862,x)*(1-smoothstep(1.73,1.98,abs(z)));
+  float axle=min(abs(z-1.43),abs(z+1.43));
+  float lip=.39+sqrt(max(0,.236-axle*axle));
+  float lower=max(sill+.013,lip-.035);
+  float shoulder=1.151+.027*gen-.021*z;
+  float panel=flank*smoothstep(lower-.047,lower+.026,y)*(1-smoothstep(shoulder,shoulder+.014,y));
+  float hood=smoothstep(.94,1.16,z)*(1-smoothstep(1.98,2.23,z))*smoothstep(.988,1.07,y)*(1-smoothstep(1.17,1.29,y));
+  mask=max(mask,max(panel,hood));
   mask=saturate(mask)*_Apply*(1-exclude);
   // Suppress baked image lighting on smooth doors, retain low amplitude surface grain.
   float shade=lerp(.942+.067*Y,.984,core);
   o.Albedo=lerp(a,_Tint.rgb*shade,mask);
   o.Metallic=lerp(mr.b*.81,.29*_Metallic*(1-.57*_Matte),mask);
-  o.Smoothness=lerp(o.Smoothness,.712-.304*_Matte,mask);
-  o.Normal=normalize(float3(n.xy*(1-.976*mask),max(.12,n.z)));
+  o.Smoothness=lerp(o.Smoothness,.635-.239*_Matte,mask);
+  o.Normal=normalize(float3(n.xy*lerp(.68,.016,mask),lerp(max(.22,n.z),1,mask)));
   o.Occlusion=lerp(.62,1,smoothstep(.3,.84,y));
   float3 ray=normalize(WorldReflectionVector(i,o.Normal));
   float2 coords=float2(.5-atan2(ray.z,ray.x)*.15915494,1-acos(clamp(ray.y,-1,1))*.31830989);
