@@ -349,7 +349,7 @@ public partial class Drive:MonoBehaviour{
  foreach(var part in groups)if(part.Key!="shell"&&part.Key!="door")
  foreach(var renderer in part.Value.GetComponentsInChildren<Renderer>(true))
  renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
- var distances=new float[32];distances[13]=city?2600:680;distances[14]=city?395:144;distances[12]=95;distances[9]=76;distances[10]=city?215:112;
+ var distances=new float[32];distances[13]=city?2600:680;distances[14]=city?315:144;distances[12]=95;distances[9]=76;distances[10]=city?165:112;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
  if(obj.name=="Granite")obj.layer=9;
  if(obj.name=="Shoreline"||obj.name=="Bluff"||obj.name=="Breakwater")

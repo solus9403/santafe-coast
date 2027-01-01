@@ -1,6 +1,6 @@
 Shader "City/Facade" {
  Properties{ _MainTex("Stone grain",2D)="white"{} }
- SubShader { Tags {"RenderType"="Opaque" "Queue"="Geometry+35"}
+ SubShader { Tags {"RenderType"="Opaque" "Queue"="Geometry+15"}
  Pass{
  CGPROGRAM
  #pragma vertex vert

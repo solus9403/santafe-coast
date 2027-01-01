@@ -98,6 +98,13 @@ public partial class Drive {
   var m=new Material(Resources.Load<Shader>(surface)){name=prefix};
   var tex=Resources.Load<Texture2D>(prefix+"Color");
   tex.filterMode=FilterMode.Trilinear;tex.mipMapBias=-.29f;tex.anisoLevel=web?4:8;
+  if(prefix=="Electra"||prefix=="Tucson"){
+   tex.anisoLevel=8;tex.mipMapBias=-.43f;
+   foreach(var suffix in new[]{"MR","N"}){
+    var detail=Resources.Load<Texture2D>(prefix+suffix);
+    detail.filterMode=FilterMode.Trilinear;detail.anisoLevel=4;
+   }
+  }
   m.mainTexture=tex;m.SetTexture("_MR",Resources.Load<Texture2D>(prefix+"MR"));
   m.SetTexture("_Normal",Resources.Load<Texture2D>(prefix+"N"));
   return m;

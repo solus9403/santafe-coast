@@ -282,13 +282,13 @@ public partial class Drive {
      var foot=Vector3.Lerp(a,b,f)+up*plinth;
      var cap=Vector3.Lerp(top[i],top[j],f)+up*h;
      var fin=normal*(id==0?.32f:.59f);
-     land.Panel(foot,foot+fin,cap+fin,cap,2);
-     land.Panel(foot+fin,foot+fin+finAxis*.15f,cap+fin+finAxis*.15f,cap+fin,12);
+     (id==0?trim:land).Panel(foot,foot+fin,cap+fin,cap,2);
+     (id==0?trim:land).Panel(foot+fin,foot+fin+finAxis*.15f,cap+fin+finAxis*.15f,cap+fin,12);
     }
     for(float level=7.35f;level<h-1;level+=id==0?13.4f:3.35f){
      var l=Vector3.Lerp(a,top[i],level/h)+up*level+normal*.17f;
      var r=Vector3.Lerp(b,top[j],level/h)+up*level+normal*.17f;
-     land.Panel(l,r,r+up*.32f,l+up*.32f,2);
+     (id==0?trim:land).Panel(l,r,r+up*.32f,l+up*.32f,2);
     }
    }
    if(id==5){
@@ -300,11 +300,11 @@ public partial class Drive {
     // Alternating stone piers, set-back rooftop equipment and parapet slots.
     for(float offset=1;offset<length;offset+=7.4f){
      var col=a+delta.normalized*offset+normal*.39f;
-     land.Quad(col+up*(h*.5f),delta.normalized*.84f,up*h,normal,12,0);
+     trim.Quad(col+up*(h*.5f),delta.normalized*.84f,up*h,normal,12,0);
     }
-    land.Quad((a+b)*.5f+up*(h+.8f),delta,up*1.6f,normal,12,0);
+    trim.Quad((a+b)*.5f+up*(h+.8f),delta,up*1.6f,normal,12,0);
     var parapet=Vector3.Lerp((a+b)*.5f,centre,.35f)+up*(h+2.1f);
-    land.Quad(parapet,delta*.65f,up*4.2f,normal,2,0);
+    trim.Quad(parapet,delta*.65f,up*4.2f,normal,2,0);
    }
    if(id==3){
     for(int k=0;k<3;k++){
@@ -320,14 +320,14 @@ public partial class Drive {
    if(centre.sqrMagnitude<540000 && h>8){
     var heading=delta.normalized;
     var sill=(a+b)*.5f+normal*.27f;
-    land.Quad(sill+up*7.91f,delta,up*.42f,normal,12,0);
+    trim.Quad(sill+up*7.91f,delta,up*.42f,normal,12,0);
     int bays=Mathf.Clamp(Mathf.RoundToInt(length/5.3f),2,20);
     for(int q=0;q<bays;q++){
      var foot=Vector3.Lerp(a,b,(q+.5f)/bays)+normal*.24f;
      if(q%3==1){
-      land.Quad(foot+up*5.98f,heading*(length/bays-.23f),up*3.49f,normal,18,seed);
+      trim.Quad(foot+up*5.98f,heading*(length/bays-.23f),up*3.49f,normal,18,seed);
      }else{
-      land.Quad(foot+up*5.98f,heading*.18f,up*3.49f,normal,12,0);
+      trim.Quad(foot+up*5.98f,heading*.18f,up*3.49f,normal,12,0);
      }
      trim.Quad(foot+up*1.51f,heading*.14f,up*3.02f,normal,2,0);
      trim.Quad(foot+up*3.17f+normal*.28f,heading*(length/bays-.05f),up*.21f,normal,19,seed);
@@ -339,7 +339,20 @@ public partial class Drive {
     var door=Vector3.Lerp(a,b,(q+.5f)/count)+normal*.035f;
     trim.Quad(door+up*1.4f,axis*2.6f,up*2.8f,normal,7,0);
     trim.Quad(door+up*1.4f+normal*.018f,axis*.085f,up*2.8f,normal,2,0);
-    trim.Sign(door+normal*.05f+up*3.43f,normal,3.88f,.97f,(q+(int)(seed*20))%4);
+    int shop=(q+Mathf.FloorToInt(seed*20))%4;
+    float fascia=Mathf.Min(5.5f,length/count-.4f);
+    trim.Quad(door+normal*.58f+up*3.56f,axis*fascia,up*.93f,normal,2,0);
+    trim.Sign(door+normal*.62f+up*3.56f,normal,3.54f,.84f,shop);
+    if(centre.sqrMagnitude<540000){
+     var blade=door+axis*(fascia*.48f)+normal*1.04f+up*2.74f;
+     for(int face=-1;face<=1;face+=2)
+      trim.Sign(blade+axis*(face*.044f),axis*face,1.62f,.46f,shop);
+     for(int mull=-1;mull<=1;mull+=2){
+      var jamb=door+axis*(1.31f*mull)+normal*.085f;
+      trim.Quad(jamb+up*1.45f,axis*.11f,up*2.9f,normal,2,0);
+      trim.Quad(jamb-axis*(1.14f*mull)+up*1.2f,axis*.043f,up*.74f,normal,12,0);
+     }
+    }
     trim.Quad(door+up*4.05f+normal*.46f,-axis*(length/count),normal*.93f,up,1,0);
     trim.Quad(door+up*4+normal*.93f,axis*(length/count),up*.14f,normal,2,0);
    }
@@ -667,6 +680,14 @@ public partial class Drive {
      float reach=approach.radius*.67f+1.2f;
      var lamp=foot-side*reach+up*5.65f;
      steel.Quad(foot+up*6.03f-side*(reach*.5f),side*(reach+1.5f),up*.15f,-travel,2,0);
+     if(approach.radius>5){
+      var other=lamp-side*(approach.radius*.55f);
+      steel.Quad(other,side*1.65f,up*.57f,-travel,14,Mathf.Abs(travel.x)>Mathf.Abs(travel.z)?1:0);
+      steel.Quad(other+up*.29f-travel*.11f,side*1.69f,travel*.37f,up,2,0);
+      steel.Quad((other+lamp)*.5f+up*.38f,side*(approach.radius*.55f+2),up*.15f,-travel,2,0);
+      for(int stripe=-3;stripe<=3;stripe++)
+       steel.Quad(centre-travel*6+side*(approach.radius*(.5f+stripe*.135f))+up*.061f,side*(approach.radius*.074f),travel*3.5f,up,9,0);
+     }
      steel.Quad(lamp+travel*.08f,-side*1.65f,up*.57f,travel,2,0);
      steel.Quad(lamp,side*1.65f,up*.57f,-travel,14,Mathf.Abs(travel.x)>Mathf.Abs(travel.z)?1:0);
      steel.Quad(lamp+up*.29f-travel*.11f,side*1.69f,travel*.37f,up,2,0);
@@ -693,7 +714,15 @@ public partial class Drive {
     int posts=Mathf.CeilToInt(length/3);
     for(int k=0;k<posts;k++)mesh.Box(Vector3.Lerp(a,b,k/(float)posts)+up*.57f,V(.081f,1.14f,.081f),2);
     if(length<12)continue;
+    var grove=(a+b)*.5f+bank*5.7f;
+    if(!Driveable(grove,-2)&&!BuildingAt(grove,2)&&!water.Exists(w=>w.Item2.Contains(grove))){
+     Plant(grove,true);
+    }
     var seat=(a+b)*.5f+bank*2.47f;
+    var bollard=seat+dir*3;
+    mesh.Box(bollard+up*.38f,V(.18f,.76f,.18f),2);
+    mesh.Box(bollard+up*.81f,V(.19f,.11f,.19f),19);
+    mesh.Box(bollard+up*.89f,V(.21f,.05f,.21f),2);
     mesh.Quad(seat+up*.47f,dir*1.9f,-bank*.53f,up,3,0);
     mesh.Quad(seat+up*.75f+bank*.24f,dir*1.9f,up*.42f,-bank,3,0);
     for(int k=-1;k<=1;k+=2)mesh.Box(seat+dir*(k*.7f)+up*.23f,V(.14f,.46f,.14f),2);

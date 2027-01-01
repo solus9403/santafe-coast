@@ -58,7 +58,9 @@ Shader "City/Street" {
    float2 flow=float2(.023,.014)*_Time.y;
    float ripple=tex2D(_MainTex,uv*float2(.38,1.24)+flow).r+tex2D(_MainTex,uv*float2(.62,.37)-flow.yx).g-1;
    float3 eye=normalize(_WorldSpaceCameraPos-p);
-   float reflection=pow(1-saturate(eye.y),4);
+   float wave=tex2D(_MainTex,uv*.085-flow*.41).r-.5;
+   ripple+=.34*wave;
+   float reflection=pow(1-saturate(eye.y+.09*wave),4);
    base=lerp(half3(.026,.147,.172),half3(.54,.72,.83),saturate(reflection+.33*ripple));
    base+=half3(.86,.84,.67)*pow(saturate(dot(reflect(-_CoastSun,normalize(float3(.22*ripple,1,.17*ripple))),eye)),80);
   }else if(kind>12.5){
@@ -76,10 +78,15 @@ Shader "City/Street" {
   }
   if(kind>13.5 && kind<14.5){
    float phase=fmod(_Time.y+20*i.info.w,40);
-   float lens=floor(i.info.x*3);
-   float lit=1-step(.5,abs(lens-(phase<16?2:(phase<19?1:0))));
-   float2 pt=float2(frac(i.info.x*3),i.info.y)-.5;
+   float lens=floor(i.info.x*4);
+   float lit=1-step(.5,abs(lens-(phase<16?3:(phase<19?1:0))));
+   float2 pt=float2(frac(i.info.x*4),i.info.y*.74+.13)-.5;
    half3 bulb=lens<.5?half3(1,.038,.009):(lens<1.5?half3(1,.53,.008):half3(.01,1,.37));
+   if(lens==2){
+    lit=step(10,phase)*(1-step(16,phase));
+    float arrow=min(max(abs(pt.y)-.056,abs(pt.x)-.24),max(abs(abs(pt.y)-(pt.x+.23))-.064,pt.x+.045));
+    pt=float2(smoothstep(-.025,.025,arrow),0);
+   }
    c=half3(.027,.031,.035)+bulb*(.068+lit*1.42)*(1-smoothstep(.29,.355,length(pt)));
   }else if(kind>14.5 && kind<15.5){
    float planks=frac((p.x+p.z*.53)*5.6);
@@ -90,7 +97,10 @@ Shader "City/Street" {
   if(kind>17.5){
    float2 face=float2(dot(p.xz,float2(n.z,-n.x)),p.y);
    float seam=1-smoothstep(.026,.056,abs(frac(face.x*3.6)-.5));
-   if(kind<18.5)c=half3(.44,.246,.144)*(.72+.26*grain-.36*seam)*_CoastTint;
+   if(kind<18.5){
+    float grille=step(.54,frac(face.y*4.5))*step(.5,frac(face.x*3.6));
+    c=half3(.44,.246,.144)*(.82+.26*grain-.36*seam-.37*grille)*_CoastTint;
+   }
    else if(kind<19.5)c=half3(.95,.77,.47)*(.64+.53*_Darkness);
    else c=half3(.68,.74,.8)*(.91+.17*grain-.16*seam)*_CoastTint;
   }
