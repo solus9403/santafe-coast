@@ -33,6 +33,7 @@ function updatePalette(data){
   return b;
  });
 }
+let lastTrim="";
 function updateHUD(detail){
  if(detail.startsWith('hud pos ')){mapView.locate(detail.slice(8));return}
  if(detail.startsWith('hud palette ')){updatePalette(detail.slice(12));return}
@@ -40,10 +41,14 @@ function updateHUD(detail){
  if(panel.hidden)return;
  const [,paint,mode,near,speed,,lot]=detail.split(' ').map(Number);
  approach.hidden=mode!==3||!lot||!!near;
+ const trimKey=modelName+'|'+paint+'|'+mode+'|'+near+'|'+lot;
+ if(lastTrim!==trimKey){
+ lastTrim=trimKey;
  finishLabel.textContent=modelName+'　·　'+(swatches[paint]?.title||'');
  swatches.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===paint)));
  mapView.show(mode!==3);views.hidden=mode===3;enter.hidden=mode!==3||!near;
  selectors.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mode)));
  output.hidden=mode===3;
+ }
  output.textContent=(speed<0?'R':speed?'D':'P')+'　'+Math.abs(speed)+' km/h';
 }

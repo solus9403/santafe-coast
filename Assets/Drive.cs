@@ -880,6 +880,7 @@ public partial class Drive:MonoBehaviour{
  void Update(){
  if(!ready)return;
  #if UNITY_WEBGL && !UNITY_EDITOR
+ InspectOriginal();
  SetHour(CoastHour());
  float mx=CoastLook(0),my=CoastLook(1);
  #else
@@ -896,6 +897,9 @@ public partial class Drive:MonoBehaviour{
    if(dash.activeSelf!=detailOn){dash.SetActive(detailOn);rigs[i]["steer"].gameObject.SetActive(detailOn);}
   }
   if(i==activeCar)continue;
+  #if UNITY_WEBGL && !UNITY_EDITOR
+  if(i==scanId&&loaded&&original&&original.gameObject.activeSelf)continue;
+  #endif
   bool nearby=(cars[i].position-cam.transform.position).sqrMagnitude<6400;
   if(cars[i].gameObject.activeSelf!=nearby)cars[i].gameObject.SetActive(nearby);
  }
@@ -991,6 +995,9 @@ public partial class Drive:MonoBehaviour{
  }
  void LateUpdate(){
  if(!web||!ready)return;
+ #if UNITY_WEBGL && !UNITY_EDITOR
+ SyncScan();
+ #endif
  if(city&&!moving&&mode!=3&&Time.unscaledTime>=nextMap){
   nextMap=Time.unscaledTime+.1f;
   CoastStage("hud pos "+Mathf.RoundToInt(car.position.x*10)+" "+Mathf.RoundToInt(car.position.z*10)+" "+Mathf.RoundToInt(yaw));

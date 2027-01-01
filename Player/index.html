@@ -39,7 +39,7 @@ select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px
 <main><header><div><b>SANTA FE COAST</b>　<small>비공식 주행 시뮬레이터</small></div><nav><select id="quality" aria-label="렌더링 해상도"><option value="1920">1080p</option><option value="1600">900p</option><option value="1280">720p</option><option value="960">540p</option></select><a href="https://github.com/solus9403/santafe-coast" target="_blank" rel="noopener">GitHub ↗</a><button id="full">전체 화면 ⛶</button></nav></header>
 <section id="stage"><canvas id="unity-canvas" width="1920" height="1080" tabindex="0" aria-label="도심 운전 시뮬레이터"></canvas>
 <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-<div id="hud" hidden><canvas id="navMap" width="460" height="308" aria-label="송도 주행 지도" hidden></canvas><div class="paint"><span></span><div class="swatches"></div></div><div class="views"></div><output hidden></output></div>
+<div id="scan" style="position:absolute;bottom:12%;left:3%;color:white;background:#17232ccd;pointer-events:none"></div><div id="hud" hidden><canvas id="navMap" width="460" height="308" aria-label="송도 주행 지도" hidden></canvas><div class="paint"><span></span><div class="swatches"></div></div><div class="views"></div><output hidden></output></div>
 <div id="splash"><div class="region">INCHEON　 /　 SONGDO</div><h1>송도 도심 드라이브</h1><div class="fleet">싼타페　·　투싼　·　GV80　·　일렉트라 E7</div><div id="msg" role="status">원하는 차량의 왼쪽 앞문까지 걸어가 E를 누르세요.</div><button id="start">시작하기　▶</button><progress hidden max="1"></progress></div>
 <aside id="lookSettings" hidden>
 <label for="hour">시간대　<output id="clockValue">14:00</output></label>
@@ -48,5 +48,5 @@ select{background:#162329;color:white;border:1px solid #54646a;border-radius:6px
 <input type="range" id="sensitivity" min="0.25" max="3" step="0.05" value="1">
 <div><span id="lockHint">Tab 또는 화면 클릭으로 다시 고정</span><button hidden id="edgeMode">가장자리 회전</button><button id="capture">시점 조작 재개</button></div>
 </aside></section>
-<footer><span><kbd>W A S D</kbd> 걷기 · 운전</span><span><kbd>E</kbd> 운전석 승하차</span><span><kbd>마우스 이동</kbd> 둘러보기</span><span><kbd>Tab</kbd> 시간대 · 감도 설정</span><span><kbd>C</kbd> 시점 전환</span><span><kbd>[ ]</kbd> 도색</span><span><kbd>M</kbd> 지도</span><span><kbd>H</kbd> 상향등</span><span><kbd>Space</kbd> 제동</span><span><kbd>R</kbd> 초기화</span><a href="credits.txt" target="_blank">제작 정보</a></footer></main>
-<script src="pointer.js?v=131"></script><script src="manifest.js?v=131"></script><script src="navigation.js?v=131"></script><script src="hud.js?v=131"></script><script src="start.js?v=131"></script></html>
+<footer><span><kbd>W A S D</kbd> 걷기 · 운전　G 원본 전환</span><span><kbd>E</kbd> 운전석 승하차</span><span><kbd>마우스 이동</kbd> 둘러보기</span><span><kbd>Tab</kbd> 시간대 · 감도 설정</span><span><kbd>C</kbd> 시점 전환</span><span><kbd>[ ]</kbd> 도색</span><span><kbd>M</kbd> 지도</span><span><kbd>H</kbd> 상향등</span><span><kbd>Space</kbd> 제동</span><span><kbd>R</kbd> 초기화</span><a href="credits.txt" target="_blank">제작 정보</a></footer></main>
+<script src="pointer.js?v=131"></script><script src="manifest.js?v=131"></script><script src="navigation.js?v=131"></script><script src="hud.js?v=136"></script><script src="start.js?v=135"></script></html>

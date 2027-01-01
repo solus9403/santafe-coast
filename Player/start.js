@@ -20,21 +20,37 @@ start.onclick=async()=>{
  }));
  await new Promise((ok,fail)=>{let s=document.createElement('script');s.onload=ok;s.onerror=fail;s.src=config.loader;document.body.append(s)});
  delete config.loader;
- let seatedAt=0,report='';
+ let seatedAt=0,report='',prevTick=0,maxGap=0,longestTask=0,misses=0,blurred=false;
+ function sampleDrive(){
+  if(!seatedAt||report)return;
+  const now=performance.now(),gap=now-prevTick;
+  prevTick=now;maxGap=Math.max(maxGap,gap);
+  if(gap>33.5)misses++;
+  blurred ||= document.hidden;
+  requestAnimationFrame(sampleDrive);
+ }
+ if(location.search.includes('test=drive')&&window.PerformanceObserver?.supportedEntryTypes?.includes('longtask')){
+  new PerformanceObserver(list=>{
+   for(const e of list.getEntries())if(seatedAt&&e.startTime>=seatedAt)longestTask=Math.max(longestTask,e.duration);
+  }).observe({type:'longtask'});
+ }
  const stages={lighting:'조명',vehicle:'차량',materials:'소재',terrain:'주변 환경',road:'도로',render:'첫 화면'};
  const ready=new Promise((resolve,reject)=>{
   const timer=setTimeout(()=>reject(Error('화면 준비가 지연됩니다. 다른 3D 탭을 닫고 다시 시도하세요.')),120000);
   window.addEventListener('coast-stage',({detail})=>{
+   if(detail.startsWith('scan ')){document.querySelector('#scan').textContent=detail.slice(5);return}
    if(detail.startsWith('hud ')){updateHUD(detail);return}
    console.info('Coast',detail);
    if(detail.startsWith('close '))document.querySelector('header small').textContent=detail;
    if(detail==='ready'){clearTimeout(timer);resolve()}
    if(stages[detail]){bar.value=.86+.02*Object.keys(stages).indexOf(detail);msg.textContent=stages[detail]+' 준비 중…'}
    if(location.search.includes('test=drive')||location.search.includes('test=enter')){
-    if(detail==='seated')seatedAt=performance.now();
+    if(detail==='seated'&&location.search.includes('test=drive')){
+     seatedAt=prevTick=performance.now();requestAnimationFrame(sampleDrive);
+    }
     if(detail.startsWith('drive ')){
      const seconds=(performance.now()-seatedAt)/1000;
-     report=detail+' · '+seconds.toFixed(2)+'s · '+(Number(detail.split(' ')[4])/seconds).toFixed(1)+' FPS';
+     report=detail+' · '+seconds.toFixed(2)+'s · '+(Number(detail.split(' ')[4])/seconds).toFixed(1)+' FPS · max '+Math.round(maxGap)+'ms · gaps '+misses+' · task '+Math.round(longestTask)+'ms'+(blurred?' · hidden':'');
     }
     document.querySelector('header small').textContent=report?(report+(detail.startsWith('stopped')?' · '+detail:'')):detail;
    }

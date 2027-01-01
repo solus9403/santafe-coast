@@ -417,6 +417,16 @@ public partial class Drive {
       var jamb=threshold+Vector3.forward*(frame*1.96f);
       halls.Box(jamb+up*2.31f,V(.23f,4.62f,.083f),12);
      }
+     // Recessed paired vestibules beneath the east canopy.
+     var baseLine=threshold-up*threshold.y;
+     for(int k=-3;k<=3;k+=2){
+      var pair=baseLine+Vector3.forward*(k*1.96f)+facing*.22f;
+      halls.Quad(pair+up*1.67f,-Vector3.forward*3.77f,up*3.34f,facing,7,0);
+      halls.Box(pair+up*3.37f,V(.32f,.14f,3.88f),12);
+      halls.Box(pair+up*1.63f,V(.16f,3.26f,.09f),12);
+      for(int q=-1;q<=1;q+=2)
+       halls.Box(pair+up*1.32f+V(.13f,0,q*.21f),V(.07f,.96f,.052f),12);
+     }
      var curb=toe+Vector3.forward*(s*11.12f)+Vector3.right*4.6f;
      halls.Quad(curb-Vector3.up*1.21f,Vector3.forward*22.25f,Vector3.right*8.75f,Vector3.up,1,0);
      for(int n=1;n<=5;n++){
@@ -599,6 +609,27 @@ public partial class Drive {
    int lanes=divided?Mathf.Max(2,Mathf.RoundToInt(rad*2/3.4f)):rad>5.9f?4:2;
    if(len>24){
     float offsetMark=len>67?13:7;
+    if(len>55&&span.code>=32&&(a+f*len*.5f).sqrMagnitude<660000){
+     for(int lane=0;lane<lanes;lane++){
+      int dir=divided||lane>=lanes/2?1:-1;
+      var centreLine=a+right*((lane+.5f)*2*rad/lanes-rad)+f*(dir>0?len-19:19)+Vector3.up*.052f;
+      mesh.Quad(centreLine,right*.21f,f*3.8f,Vector3.up,9,0);
+      foreach(int sign in new[]{-1,1}){
+       var barb=f*dir*1.32f+right*sign*.56f;
+       mesh.Quad(centreLine+f*dir*1.96f-barb*.5f,Vector3.Cross(Vector3.up,barb).normalized*.23f,barb,Vector3.up,9,0);
+      }
+     }
+     for(int edge=-1;edge<=1;edge+=2){
+      var path=a+right*edge*(rad+.22f)+f*len*.5f;
+      mesh.Quad(path+Vector3.up*.076f,right*.31f,f*(len-29),Vector3.up,12,0);
+      mesh.Quad(path-right*edge*.16f+Vector3.up*.039f,f*(len-29),Vector3.up*.076f,-right*edge,1,0);
+      for(float u=17;u<len-16;u+=14){
+       var grate=path+f*(u-len*.5f)-right*edge*.25f+Vector3.up*.052f;
+       mesh.Quad(grate,right*.29f,f*.83f,Vector3.up,2,0);
+       for(int n=-3;n<=3;n++)mesh.Quad(grate+f*(n*.1f)+Vector3.up*.005f,right*.27f,f*.031f,Vector3.up,12,0);
+      }
+     }
+    }
     for(int s=-1;s<=1;s+=2){
      Stripe(len*.5f,s*(rad-.31f),.133f,len-offsetMark*2,divided&&s<0?10:9);
      if(!divided)Stripe(len*.5f,s*.122f,.124f,len-offsetMark*2,10);
