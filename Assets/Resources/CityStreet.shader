@@ -123,6 +123,26 @@ Shader "City/Street" {
    }else if(kind<23.5){
     half leaves=tex2D(_Grass,(p.xz+p.y*float2(.34,.86))*.92).g;
     c=half3(.28,.43,.103)*(.45+leaves*.94)*(.73+.28*sun)*_CoastTint;
+   }else if(kind>27.5){
+    float3 v=normalize(_WorldSpaceCameraPos-p);
+    float3 sky=reflect(-v,n);
+    float sheen=saturate(.47+.48*sky.y+.2*sun);
+    if(kind<28.5){
+     float2 panel=float2(face.x*.55+floor(p.y*.93)*.38,p.y*.93);
+     float2 seamDist=abs(frac(panel)-.5);
+     float2 mask=smoothstep(.46-fwidth(panel)*.5,.49+fwidth(panel)*.5,seamDist);
+     half3 metal=lerp(half3(.29,.32,.34),half3(.86,.87,.83),sheen);
+     c=metal*(.88+.12*grain-.21*max(mask.x,mask.y))*_CoastTint;
+     c*=.78+.22*smoothstep(3,7,p.y);
+     c+=half3(.22,.29,.46)*_Darkness*saturate(-n.y);
+    }else{
+     float bay=frac(face.x*.74);
+     float frame=1-smoothstep(.014,.044,abs(bay-.5));
+     float tint=step(.53,frac(floor(face.x*.74)*.632+floor(p.y*.226)*.137));
+     c=lerp(half3(.075,.124,.173),half3(.48,.65,.74),sheen)*(.88+.12*tint);
+     if(kind>29.5)c+=half3(.11,.138,.134);
+     c=c*(1-.5*frame)*_CoastTint+half3(.91,.8,.54)*tint*.7*_Darkness;
+    }
    }else if(kind>26.5){
     half leaf=tex2D(_Grass,(p.xz+p.y*.62)*1.69).g;
     c=lerp(half3(.135,.274,.074),half3(.92,.19,.45),smoothstep(.34,.53,leaf))*(.68+.35*sun)*_CoastTint;

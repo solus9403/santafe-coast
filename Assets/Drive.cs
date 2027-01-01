@@ -381,6 +381,9 @@ public partial class Drive:MonoBehaviour{
  if(url.Contains("shopsview")){walker=V(-136,0,-60);look=0;pitch=-8;}
  if(url.Contains("martview")){walker=V(12,0,360);look=188;pitch=-9;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
+ if(url.Contains("bowlview")){walker=V(-12,1,1211);look=41;pitch=-10;}
+ if(url.Contains("gview")){walker=V(56,4,1364);look=62;pitch=-26;}
+ if(url.Contains("poscoview")){walker=V(50,3,562);look=163;pitch=-25;}
  if(url.Contains("gateview")){walker=V(479,1,573);look=284;pitch=-8;}
  if(url.Contains("canalview")){walker=V(132,6,961);look=197;pitch=9;}
  if(url.Contains("parkview")){walker=V(173,116,1396);look=182;pitch=14;}

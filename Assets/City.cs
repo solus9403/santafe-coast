@@ -266,18 +266,128 @@ public partial class Drive {
   if(id==3)seed=.93f;
   if(id==1||id==2)seed=.31f;
   if(id==4){
-   // The three concave silver shells of Tri-Bowl rise from a reflecting pool.
-   void Bowl(Vector3 root,float radius,float height){
-    Vector3 Point(int i,int l){
-     float a=tau*i/36,t=l/8f,r=Mathf.Lerp(.1f,1,Mathf.Sin(t*1.51f));
-     return root+V(Mathf.Cos(a)*r*radius,t*height,Mathf.Sin(a)*r*radius);
+   // A continuous lower surface across three flared supports. Use the same
+   // subdivision on every shared edge so the soffit and perimeter meet.
+   float Soffit(Vector3 p){
+    float Radius(float x,float z,float width,float depth){
+     float dx=(p.x-x)/width,dz=(p.z-z)/depth;
+     return Mathf.Sqrt(dx*dx+dz*dz);
     }
-    for(int j=0;j<36;j++){
-     for(int l=0;l<8;l++)land.Panel(Point(j+1,l),Point(j,l),Point(j,l+1),Point(j+1,l+1),12);
-     land.Panel(Point(j,8),Point(j+1,8),root+up*height,root+up*height,12);
+    float Join(float a,float b){
+     float w=Mathf.Max(.22f-Mathf.Abs(a-b),0);
+     return Mathf.Min(a,b)-w*w/.88f;
+    }
+    float r=Join(Radius(61,1253,25,25),Join(Radius(64,1299,13,14),Radius(94,1297,14,15)));
+    return Mathf.Lerp(-.24f,h-.71f,Mathf.Clamp01((Mathf.Pow(r,1.42f)-.083f)*1.08f));
+   }
+   Vector3 Lower(Vector3 p)=>p+up*Soffit(p);
+   void Under(Vector3 a,Vector3 b,Vector3 c,int depth){
+    if(depth==0){
+     var x=Lower(a);var y=Lower(b);var z=Lower(c);
+     if(Vector3.Cross(z-x,y-x).y<0)land.Panel(x,y,z,z,28);
+     else land.Panel(x,z,y,y,28);
+     return;
+    }
+    var ab=(a+b)*.5f;var bc=(b+c)*.5f;var ca=(c+a)*.5f;
+    Under(a,ab,ca,depth-1);Under(ab,b,bc,depth-1);
+    Under(ca,bc,c,depth-1);Under(ab,bc,ca,depth-1);
+   }
+   for(int i=0;i<tri.Length;i+=3)Under(pts[tri[i]],pts[tri[i+1]],pts[tri[i+2]],4);
+   for(int i=0;i<pts.Length;i++){
+    var a=pts[i];var b=pts[(i+1)%pts.Length];
+    for(int j=0;j<16;j++){
+     var l=Vector3.Lerp(a,b,j/16f);var r=Vector3.Lerp(a,b,(j+1)/16f);
+     land.Panel(Lower(l),Lower(r),r+up*(h-.31f),l+up*(h-.31f),28);
+     land.Panel(l+up*(h-.31f),r+up*(h-.31f),r+up*h,l+up*h,2);
     }
    }
-   Bowl(V(61,0,1255),24,20);Bowl(V(65,0,1298),15,15);Bowl(V(93,0,1296),15,14);
+   land.Lid(pts,tri,h,12,0);
+   void Crossing(Vector3 a,Vector3 b){
+    var dir=(b-a).normalized;var side=Vector3.Cross(up,dir);
+    var middle=(a+b)*.5f;
+    land.Quad(middle+up*.157f,side*3.08f,b-a,up,1,0);
+    for(int d=-1;d<=1;d+=2){
+     var rail=middle+side*(1.49f*d);
+     for(int r=0;r<3;r++){
+      var level=rail+up*(r==0?.09f:r==1?.67f:1.23f);
+      land.Quad(level,(b-a)*d,up*(r==0?.18f:.063f),side*d,r==2?12:2,0);
+      land.Quad(level,(a-b)*d,up*(r==0?.18f:.063f),-side*d,r==2?12:2,0);
+     }
+     int posts=Mathf.CeilToInt((b-a).magnitude/2.3f);
+     for(int k=0;k<posts;k++)trim.Box(rail+dir*((b-a).magnitude*(k/(float)posts-.5f))+up*.68f,V(.07f,1.17f,.07f),12);
+    }
+   }
+   Crossing(V(26,0,1242),V(74,0,1276));Crossing(V(74,0,1276),V(86,0,1259));
+   return;
+  }
+  if(id==5&&pts.Length==4){
+   // G Tower. Recess a corner of the floor plate for each atrium and
+   // span the bevel with a separate mullioned glass wall.
+   float storey=h/33;
+   for(int floor=0;floor<33;floor++){
+    int section=Mathf.Min(floor/7,3);
+    int cut=(section+2)%4;
+    float start=floor-section*7;
+    float Depth(float u)=>section==3?Mathf.Clamp01((u-6)/6)*25:
+     Mathf.Clamp01(1-u/6)*29;
+    Vector3 End(int i,int other,float u)=>Vector3.MoveTowards(pts[i],pts[other],
+     i==cut?Depth(u):0)+up*((floor+u-start)*storey);
+    for(int i=0;i<4;i++){
+     int j=(i+1)%4;
+     void Face(float y0,float y1,int styleId){
+      var a=End(i,j,start+y0);var b=End(j,i,start+y0);
+      var c=End(j,i,start+y1);var d=End(i,j,start+y1);
+      land.Panel(a,b,c,d,styleId,0);
+     }
+     Face(0,.23f,2);Face(.23f,.32f,12);Face(.32f,.92f,29);Face(.92f,1,12);
+    }
+    int left=(cut+3)%4,right=(cut+1)%4;
+    var l=End(cut,left,start);var r=End(cut,right,start);
+    var l2=End(cut,left,start+1);var r2=End(cut,right,start+1);
+    if((r-l).sqrMagnitude+(r2-l2).sqrMagnitude>.01f){
+     land.Panel(l,r,r2,l2,30);
+     var lip=(pts[cut]-centre).normalized*.085f;
+     land.Panel(l+lip,Vector3.Lerp(l,r,.06f)+lip,Vector3.Lerp(l2,r2,.06f)+lip,l2+lip,12);
+     land.Panel(Vector3.Lerp(l,r,.94f)+lip,r+lip,r2+lip,Vector3.Lerp(l2,r2,.94f)+lip,12);
+     if(start==0||floor==32){
+      var corner=pts[cut]+up*storey*(floor==32?33:floor);
+      if(floor==32)land.Panel(l2,r2,corner,corner,2);
+      else land.Panel(r,l,corner,corner,12);
+     }
+    }
+   }
+   var roof=(Vector3[])pts.Clone();
+   roof[1]=Vector3.MoveTowards(pts[1],pts[2],25);
+   var roofCut=new[]{roof[1],roof[2],roof[3],roof[0],Vector3.MoveTowards(pts[1],pts[0],25)};
+   land.Lid(roofCut,new[]{0,1,2,0,2,3,0,3,4},h,2,0);
+   return;
+  }
+  if(id==3&&pts.Length==6){
+   // Six surveyed base corners converge in pairs into the triangular crown.
+   var northEast=V(163,0,300);var northWest=V(111,0,301);var south=V(134,0,252);
+   var crown=new[]{northEast,northWest,northWest,south,south,northEast};
+   for(int i=0;i<6;i++){
+    int j=(i+1)%6;
+    Vector3 Point(float u,float t)=>Vector3.Lerp(Vector3.Lerp(pts[i],pts[j],u),
+      Vector3.Lerp(crown[i],crown[j],u),t)+up*(h*t);
+    int bays=Mathf.CeilToInt(Mathf.Max(Vector3.Distance(pts[i],pts[j]),Vector3.Distance(crown[i],crown[j]))/4.5f);
+    for(int band=0;band<12;band++){
+     float a=band/12f,b=(band+1)/12f;
+     for(int k=0;k<bays;k++){
+      float s=k/(float)bays,e=(k+1f)/bays;
+      var l=Point(s,a);var r=Point(e,a);var l2=Point(s,b);var r2=Point(e,b);
+      blocks.Panel(l,r,r2,l2,0,.79f);
+      var offset=Vector3.Cross(l2-l,r-l).normalized*.14f;
+      land.Panel(l+offset,Vector3.Lerp(l,r,.055f)+offset,Vector3.Lerp(l2,r2,.055f)+offset,l2+offset,12);
+     }
+    }
+    foreach(float level in new[]{.298f,.573f,.824f,.973f}){
+     var l=Point(0,level);var r=Point(1,level);
+     var offset=Vector3.Cross(up,r-l).normalized*.29f;
+     land.Panel(l+offset,r+offset,Point(1,level+.012f)+offset,Point(0,level+.012f)+offset,2);
+    }
+   }
+   land.Lid(new[]{northEast,northWest,south},new[]{0,1,2},h,12,0);
    return;
   }
   // Park museum's pale scroll facade and hanok roofs on mapped courtyard footprints.
@@ -308,8 +418,7 @@ public partial class Drive {
   }
   var top=new Vector3[pts.Length];
   for(int i=0;i<pts.Length;i++){
-   // The high-rise crown at the park narrows from a hexagon to a triangle.
-   top[i]=id==3?Vector3.Lerp(pts[i],centre,i%2==0?.5f:.1f):pts[i];
+   top[i]=pts[i];
   }
   for(int i=0;i<pts.Length;i++){
    int j=(i+1)%pts.Length;
@@ -350,11 +459,6 @@ public partial class Drive {
      (id==0?trim:land).Panel(l,r,r+up*.32f,l+up*.32f,2);
     }
    }
-   if(id==5){
-    // Broad diagonal cut-outs at the top of G Tower.
-    blocks.Panel(a+normal*.15f+up*(h-37),b+normal*.15f+up*(h-9),b+normal*.15f+up*h,a+normal*.15f+up*h,5,seed);
-    continue;
-   }
    if(h>65 && id==0 && length>7){
     // Alternating stone piers, set-back rooftop equipment and parapet slots.
     for(float offset=1;offset<length;offset+=7.4f){
@@ -364,14 +468,6 @@ public partial class Drive {
     trim.Quad((a+b)*.5f+up*(h+.8f),delta,up*1.6f,normal,12,0);
     var parapet=Vector3.Lerp((a+b)*.5f,centre,.35f)+up*(h+2.1f);
     trim.Quad(parapet,delta*.65f,up*4.2f,normal,2,0);
-   }
-   if(id==3){
-    for(int k=0;k<3;k++){
-     float t=.33f+k*.297f;
-     Vector3 a1=Vector3.Lerp(a,top[i],t)+normal*.16f+up*t*h;
-     Vector3 b1=Vector3.Lerp(b,top[j],t)+normal*.16f+up*t*h;
-     land.Panel(a1,b1,b1+up*2.7f,a1+up*2.7f,1);
-    }
    }
    bool parkBlock=centre.x>375&&centre.x<470&&centre.z>370&&centre.z<661;
    if(parkBlock&&h>100&&length>15){
