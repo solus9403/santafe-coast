@@ -22,6 +22,7 @@ Shader "City/Facade" {
   float3 delta=_WorldSpaceCameraPos-p;
   float dist=length(delta);
   float3 eye=delta/max(.01,dist);
+  p.y=i.info.x;
   float2 uv=float2(dot(p.xz,float2(-n.z,n.x)),p.y);
   // Curtain wall, masonry, punched concrete or ribbon glass, plus shops below.
   float store=step(3.5,style)*(1-step(4.5,style));

@@ -110,3 +110,9 @@ WebGL 2와 DecompressionStream을 지원하는 데스크톱 브라우저에서 [
 Originals의 gzip 파일은 별도 Content-Encoding 없이 정적 파일로 배포할 수 있습니다. Scan1~3.txt 첫 행은 총 면 수, 이후 각 행은 청크 파일명입니다. 각 청크는 리틀엔디언 정점과 면 수(uint32 두 개), 위치(float32×3), 법선(int16×3), UV(uint16×2), 인덱스(uint16×3)의 순서로 여러 메시를 담습니다. 검증은 python3 verify-originals.py 로 실행합니다.
 
 Sites 배포 시 `python3 coast/package-web.py coast-site/dist --sites`로 256 MiB 제한에 맞춥니다. GV80 외장 청크만 GitHub의 고정 커밋에서 받고 SHA-256을 검증합니다. 일반 패키지는 모든 데이터를 로컬에 둡니다.
+
+### 송도 지형 및 상가
+
+`Assets/Resources/Relief.txt`는 Copernicus GLO-30 N37 E126 표면 고도를 도로 주행용으로 평활화한 상대 높이입니다. 40m 간격, 81×71, 원점 (-1600,-1000), 작은 엔디언 int16 밀리미터입니다. 건물과 수면 오차를 줄이고 컨벤시아 출발 구역을 평탄화한 근사값입니다. 실제 도로 측량이나 내비게이션에는 사용할 수 없습니다.
+
+`Frontages.txt`는 OpenStreetMap의 건물과 점포를 게임 외벽에 투영한 파생 자료입니다. 필드는 x, z, 외벽 법선 x·z, 폭, 간판 높이, 간판 인덱스 순서입니다. 개별 간판 그래픽, 실제 출입문 방향, 인도 폭과 턱 높이는 시뮬레이션용 가정입니다. 도로 가장자리의 15cm 턱은 보도 끝에서 9mm로 낮아집니다. 보행 및 차량 접지 계산은 동일한 경사 구간을 사용합니다. 시험 화면은 `?test=paint&shopsview` 및 `?test=paint&martview`에서 볼 수 있습니다. 지도와 지형의 출처 및 라이선스는 Player/credits.txt에 있습니다.

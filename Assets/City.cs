@@ -82,6 +82,11 @@ public partial class Drive {
   readonly List<Vector4> coords=new();
   readonly List<int> indices=new();
   public void Quad(Vector3 c,Vector3 right,Vector3 up,Vector3 normal,int style,float seed){
+   if((style==9||style==10||style==1)&&normal.y>.9f&&up.sqrMagnitude>225){
+    int count=Mathf.CeilToInt(up.magnitude/14);
+    for(int j=0;j<count;j++)Quad(c+up*((j+.5f)/count-.5f),right,up/count,normal,style,seed);
+    return;
+   }
    int k=positions.Count;
    right*=.5f;up*=.5f;
    positions.Add(c-right-up);positions.Add(c+right-up);
@@ -106,6 +111,23 @@ public partial class Drive {
   }
   // CCW in projected XZ is downward in Unity. Reverse only the roof indices.
   public void Lid(Vector3[] ring,int[] triangles,float y,int style,float seed){
+   if(style==5||style==11){
+    void Triangle(Vector3 a,Vector3 b,Vector3 c,int depth){
+     float ab=(b-a).sqrMagnitude,bc=(c-b).sqrMagnitude,ca=(a-c).sqrMagnitude;
+     if(depth<12&&Mathf.Max(ab,Mathf.Max(bc,ca))>900){
+      if(bc>ab&&bc>=ca){var q=a;a=b;b=c;c=q;}
+      else if(ca>ab&&ca>bc){var q=c;c=b;b=a;a=q;}
+      var m=(a+b)*.5f;Triangle(a,m,c,depth+1);Triangle(m,b,c,depth+1);return;
+     }
+     void Add(Vector3 pt){
+      indices.Add(positions.Count);positions.Add(pt+Vector3.up*y);normals.Add(Vector3.up);
+      coords.Add(new Vector4(0,0,style,seed));
+     }
+     Add(c);Add(b);Add(a);
+    }
+    for(int i=0;i<triangles.Length;i+=3)Triangle(ring[triangles[i]],ring[triangles[i+1]],ring[triangles[i+2]],0);
+    return;
+   }
    int start=positions.Count;
    foreach(var v in ring){
     positions.Add(v+Vector3.up*y);normals.Add(Vector3.up);coords.Add(new Vector4(0,0,style,seed));
@@ -119,6 +141,11 @@ public partial class Drive {
    positions[first]=a;positions[first+1]=b;positions[first+2]=c;positions[first+3]=d;
   }
   public void Road(Vector3 c,Vector3 across,Vector3 along){
+   if(along.sqrMagnitude>144){
+    int pieces=Mathf.CeilToInt(along.magnitude/11);
+    for(int j=0;j<pieces;j++)Road(c+along*((j+.5f)/pieces-.5f),across,along/pieces);
+    return;
+   }
    Quad(c+Vector3.up*.025f,across,along,Vector3.up,0,0);
    for(int i=positions.Count-4;i<positions.Count;i++){
     var p=positions[i];coords[i]=new Vector4(p.x*.235f,p.z*.235f,0,0);
@@ -128,6 +155,11 @@ public partial class Drive {
    if(indices.Count==0)return;
    var mesh=new Mesh{name=mat.name};
    if(positions.Count>65534)mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+   for(int i=0;i<positions.Count;i++){
+    var p=positions[i];var uv=coords[i];
+    if(mat.name=="Songdo skyline"){uv.x=p.y;coords[i]=uv;}
+    positions[i]=p+Vector3.up*Elevation(p);
+   }
    mesh.SetVertices(positions);mesh.SetNormals(normals);mesh.SetUVs(0,coords);
    if(road){var t=new Vector4[positions.Count];for(int j=0;j<t.Length;j++)t[j]=new Vector4(1,0,0,-1);mesh.tangents=t;}
    mesh.SetTriangles(indices,0);
@@ -218,6 +250,10 @@ public partial class Drive {
   Vector3 up=Vector3.up,centre=box.center;
   float seed=Random.value;
   int style=id!=0||h>80?0:h>32?2:Random.Range(0,4);
+  bool market=(centre-V(7,0,272)).sqrMagnitude<1500&&h<30;
+  bool hotel=(centre-V(-133,0,440)).sqrMagnitude<2500&&h>50;
+  if(market){style=2;seed=.66f;}
+  if(hotel){style=3;seed=.42f;}
   if(id==8)style=1;
   if(id==6)style=2;
   if(id==3)seed=.93f;
@@ -273,6 +309,17 @@ public partial class Drive {
    float plinth=store?4:0;
    if(store)blocks.Quad((a+b)*.5f+up*2,delta,up*4,normal,4,seed);
    blocks.Panel(a+up*plinth,b+up*plinth,top[j]+up*h,top[i]+up*h,style,seed);
+   if(market&&length>9){
+    for(int floor=1;floor<=3;floor++){
+     var belt=(a+b)*.5f+normal*.57f+up*(floor*3.52f+5.3f);
+     land.Quad(belt,delta,up*1.63f,normal,12,0);
+     land.Quad(belt-up*.88f,delta,up*.14f,normal,2,0);
+    }
+   }
+   if(hotel&&length>9){
+    for(int floor=2;floor*3.35f<h-2;floor++)
+     land.Quad((a+b)*.5f+normal*.26f+up*(floor*3.35f),delta,up*.42f,normal,12,0);
+   }
    // Deep curtain-wall fins and projecting floor bands break up the long elevations.
    if(length>8 && (h>42||id==1||id==2)){
     int bays=Mathf.Clamp(Mathf.RoundToInt(length/(id==0?6:3)),2,48);
@@ -472,7 +519,7 @@ public partial class Drive {
   }
  }
  IEnumerator Downtown(){
-  Random.InitState(47);
+  LoadLevels();Random.InitState(47);
   var facade=new Material(Resources.Load<Shader>("CityBlock")){name="Songdo skyline"};
   var paving=new Material(Resources.Load<Shader>("CityStreet")){name="Songdo waterfront"};
   facade.mainTexture=paving.mainTexture=Resources.Load<Texture2D>("pavement");
@@ -492,7 +539,8 @@ public partial class Drive {
    return t;
   }
   var ground=new DistrictMesh();
-  ground.Quad(V(0,-.155f,450),Vector3.right*3200,Vector3.forward*3400,Vector3.up,0,99);
+  for(int x=-1600;x<1600;x+=20)for(int z=-1260;z<2160;z+=20)
+   ground.Quad(V(x+10,-.155f,z+10),Vector3.right*20,Vector3.forward*20,Vector3.up,0,99);
   ground.Install(transform,new Material(paving){renderQueue=1900},0);
   // Songdo.txt is compact, little-endian local geometry after four licence lines.
   var text=Resources.Load<TextAsset>("Songdo").text;
@@ -543,7 +591,7 @@ public partial class Drive {
    }
   }
   void Plant(Vector3 p,bool wild){
-   var g=Node("Songdo street tree",null,p);
+   var g=Node("Songdo street tree",null,p+Vector3.up*Elevation(p));
    if(wild){
     var proxy=Tile(p).land;
     for(int n=0;n<4;n++){
@@ -600,6 +648,7 @@ public partial class Drive {
    Vector3 f=span.forward,right=Vector3.Cross(Vector3.up,f),a=span.a;
    float rad=span.radius,len=span.length;
    var mesh=Tile(a+f*(len*.5f)).detail;
+   Pavement(span,mesh,1);if(roadClass!=1)Pavement(span,mesh,-1);
    void Stripe(float u,float v,float width,float length,int style=9){
     mesh.Quad(a+f*u+right*v+Vector3.up*.044f,right*width,f*length,Vector3.up,style,0);
    }
@@ -621,10 +670,8 @@ public partial class Drive {
      }
      for(int edge=-1;edge<=1;edge+=2){
       var path=a+right*edge*(rad+.22f)+f*len*.5f;
-      mesh.Quad(path+Vector3.up*.076f,right*.31f,f*(len-29),Vector3.up,12,0);
-      mesh.Quad(path-right*edge*.16f+Vector3.up*.039f,f*(len-29),Vector3.up*.076f,-right*edge,1,0);
       for(float u=17;u<len-16;u+=14){
-       var grate=path+f*(u-len*.5f)-right*edge*.25f+Vector3.up*.052f;
+       var grate=path+f*(u-len*.5f)-right*edge*.45f+Vector3.up*.052f;
        mesh.Quad(grate,right*.29f,f*.83f,Vector3.up,2,0);
        for(int n=-3;n<=3;n++)mesh.Quad(grate+f*(n*.1f)+Vector3.up*.005f,right*.27f,f*.031f,Vector3.up,12,0);
       }
@@ -873,6 +920,16 @@ public partial class Drive {
   for(int j=-1;j<=1;j+=2)plaza.Box(marker+V(j*4,-1.3f,0),V(.2f,4.86f,.2f),2);
   plaza.Box(marker,V(11,2.79f,.236f),1);
   plaza.Sign(marker+Vector3.forward*.123f,Vector3.forward,10.85f,2.7f,15);
+  foreach(var line in Resources.Load<TextAsset>("Frontages").text.Split('\n')){
+   if(line.Length<5)continue;
+   var v=System.Array.ConvertAll(line.Split(' '),s=>float.Parse(s,System.Globalization.CultureInfo.InvariantCulture));
+   var n=V(v[2],0,v[3]);var pt=V(v[0],v[5],v[1]);float width=v[4];
+   var post=Tile(pt).detail;
+   var axis=Vector3.Cross(n,Vector3.up);
+   post.Quad(pt+n*1.01f,axis*(width+.18f),Vector3.up*(width*.224f+.16f),n,2,0);
+   post.Sign(pt+n*1.04f,n,width,width*.224f,(int)v[6]);
+   post.Quad(pt+n*1.05f+Vector3.up*(width*.112f+.04f),axis*width,Vector3.up*.055f,n,19,0);
+  }
   atlas.Install();
   int installed=0;
   foreach(var t in tiles.Values){
@@ -880,6 +937,7 @@ public partial class Drive {
    t.land.Install(transform,paving,13);
    t.detail.Install(transform,paving,14);
    t.asphalt.Install(transform,M("464851"),13,true);
+   for(int j=0;j<t.heads.v.Count;j++)t.heads.v[j]+=Vector3.up*Elevation(t.heads.v[j]);
    if(t.heads.v.Count>0)t.heads.Install(transform,M("street"),14);
    if(++installed%18==0)yield return null;
   }

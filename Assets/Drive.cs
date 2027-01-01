@@ -377,6 +377,8 @@ public partial class Drive:MonoBehaviour{
  if(url.Contains("frontview")){walker=car.position+V(-1.38f,0,5.12f);look=161;pitch=12;}
  if(url.Contains("hallview")){walker=V(395,48,-42);look=308;pitch=18;}
  if(url.Contains("rearview")){walker=car.position+V(0,0,-5.9f);look=0;pitch=11;}
+ if(url.Contains("shopsview")){walker=V(-136,0,-60);look=0;pitch=-8;}
+ if(url.Contains("martview")){walker=V(12,0,360);look=188;pitch=-9;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
  if(url.Contains("parkview")){walker=V(173,116,1396);look=182;pitch=14;}
  }
@@ -614,6 +616,7 @@ public partial class Drive:MonoBehaviour{
   mode=3;v=turn=yaw=steps=0;highBeam=false;
   for(int id=0;id<FleetSize;id++){
    var spot=city?V(bay[id],0,0):V(bay[id%2],0,id<2?0:-9);
+   if(city)spot.y=Surface(spot);
    cars[id].SetPositionAndRotation(spot,Quaternion.identity);
    cars[id].gameObject.SetActive(true);
    hinges[id].localRotation=Quaternion.identity;
@@ -838,7 +841,8 @@ public partial class Drive:MonoBehaviour{
   float chord=Mathf.Abs(delta)<.001f?step:step*Mathf.Sin(delta*.5f)/(delta*.5f);
   for(int n=0;n<count;n++){
    var before=car.position;
-   var rear=before-car.forward*rearOffset;
+   var rear=before-Quaternion.Euler(0,yaw,0)*Vector3.forward*rearOffset;
+   var prior=car.rotation;
    var forward=Quaternion.Euler(0,yaw+.5f*delta*Mathf.Rad2Deg,0)*Vector3.forward;
    float nextYaw=yaw+delta*Mathf.Rad2Deg;
    var rotation=Quaternion.Euler(0,nextYaw,0);
@@ -853,9 +857,10 @@ public partial class Drive:MonoBehaviour{
      v*=Mathf.Exp(-Time.deltaTime*4/count);
     }
    }
+   if(city)FollowGrade(ref next,ref rotation);
    car.SetPositionAndRotation(next,rotation);
    if(!Fits()){
-    car.SetPositionAndRotation(before,Quaternion.Euler(0,yaw,0));
+    car.SetPositionAndRotation(before,prior);
     v=0;break;
    }
    yaw=nextYaw;
@@ -979,6 +984,7 @@ public partial class Drive:MonoBehaviour{
  if(city)cam.nearClipPlane=walker.y>50&&mode==3?3f:mode==3&&!moving?.16f:.035f;
  cam.fieldOfView=mode==2?75:mode==1?53:mode==3?68:42;
  if(mode==3){
+ if(city&&walker.y<12)walker.y=Surface(walker,.35f);
  cam.transform.position=walker+Vector3.up*(1.61f+.016f*Mathf.Sin(steps));
  cam.transform.rotation=Quaternion.Euler(pitch,look,0);}
  else if(mode==2){cam.transform.position=car.TransformPoint(driverEye);cam.transform.rotation=car.rotation*Quaternion.Euler(nod,head+4,0);}

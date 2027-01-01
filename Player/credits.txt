@@ -77,3 +77,11 @@ https://filelab.co.kr/auctionimg/2025/20250704/B000240202401300137314.jpg
 https://www.hyundai.news/uk/articles/press-releases/all-new-hyundai-tucson-october-2026.html
 https://www.kolesa.ru/news/novyi-krossover-buick-electra-e7-predlozen-v-dvux-variantax-moshhnosti
 https://www.lutherauto.com/inventory/new-2026-genesis-gv80-3-5t-prestige-awd-sport-utility-kmuheesc1tu333441/
+
+SONGDO STREETSCAPE AND RELIEF
+Shop and building locations derived from © OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+Signs use typeset names with approximate placement and colours.
+Contains modified Copernicus DEM data (GLO-30), produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA, all rights reserved.
+https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+Terrain is filtered relative relief for simulation only.
