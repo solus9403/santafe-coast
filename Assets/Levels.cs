@@ -55,6 +55,9 @@ public partial class Drive {
     var run=f*step+up*(hb-ha);
     mesh.Quad(centre,Vector3.Cross(up,f)*width,run,up,0,0);
     mesh.Quad(centre-outDir*(width*.5f-.12f)+up*.005f,Vector3.Cross(up,f)*.24f,run,up,1,0);
+    if(road.code>=32){
+     mesh.Quad(centre+up*.007f-outDir*.52f,Vector3.Cross(up,f)*.315f,run,up,6,0);
+    }
     if(!prev||!next)mesh.Quad(centre+up*.008f,Vector3.Cross(up,f)*(width-.55f),run*.21f,up,10,0);
     for(int j=-1;j<=1;j+=2){
      var left=a+outDir*(j*width*.5f);var right=b+outDir*(j*width*.5f);

@@ -377,6 +377,7 @@ public partial class Drive:MonoBehaviour{
  if(url.Contains("frontview")){walker=car.position+V(-1.38f,0,5.12f);look=161;pitch=12;}
  if(url.Contains("hallview")){walker=V(395,48,-42);look=308;pitch=18;}
  if(url.Contains("rearview")){walker=car.position+V(0,0,-5.9f);look=0;pitch=11;}
+ if(url.Contains("eastfront")){walker=V(354,0,67);look=264;pitch=-13;}
  if(url.Contains("shopsview")){walker=V(-136,0,-60);look=0;pitch=-8;}
  if(url.Contains("martview")){walker=V(12,0,360);look=188;pitch=-9;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}

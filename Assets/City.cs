@@ -437,59 +437,63 @@ public partial class Drive {
     }
    }
   }
-  // Five interlocking silver folded gables on the east elevation.
+  // Five projecting glazed folds facing Central-ro. The outer skin
+  // connects the recessed valley to the ridge of each exhibition bay.
   if(id==1){
-   var up=Vector3.up;
+   var up=Vector3.up;var east=Vector3.right;
+   void Beam(Vector3 a,Vector3 b,float width,int style){
+    var axis=b-a;
+    var section=Vector3.Cross(east,axis).normalized*width;
+    halls.Quad((a+b)*.5f,axis,-section,east,style,0);
+    halls.Quad((a+b)*.5f,-axis,-section,-east,style,0);
+   }
    for(int j=0;j<5;j++){
-    var basePoint=V(319-j*.65f,0,-27.4f+44.6f*j);
-    var apex=basePoint+up*(h+11.6f)+Vector3.right*9.4f;
-    var toe=basePoint+up*1.3f+Vector3.right*3.15f;
-    for(int s=-1;s<=1;s+=2){
-     var edge=basePoint+V(-7,h,22.23f*s);
-     var ridge=basePoint+V(5.6f,16.4f,22.23f*s);
-     var trough=basePoint+V(-3.4f,2.3f,21.85f*s);
-     void Sheet(Vector3 a,Vector3 b,Vector3 c,int style){
+    var foot=V(322.25f-j*.64f,0,-27.25f+j*44.25f);
+    var peak=foot+V(6.1f,h+13.25f,0);
+    var middle=foot+V(.28f,8.3f,0);
+    var forward=Vector3.forward;
+    for(int sign=-1;sign<=1;sign+=2){
+     var along=forward*sign;
+     var valley=foot+along*22.125f+V(-7.5f,1.12f,0);
+     var hip=foot+along*22.125f+V(-12,h+.55f,0);
+     var back=V(312.6f,h+14.4f,foot.z);
+     void Skin(Vector3 a,Vector3 b,Vector3 c,int style){
       halls.Panel(a,b,c,c,style);halls.Panel(c,b,a,a,style);
      }
-     Sheet(apex,edge,ridge,20);Sheet(apex,ridge,toe,s==1?20:12);
-     Sheet(toe,ridge,trough,7);
-     var run=ridge-toe;
-     var baseEdge=Vector3.Lerp(toe,ridge,.5f);
-     // Glass vestibules recessed beneath each projecting roof fold.
-     var threshold=V(baseEdge.x-1.8f,0,baseEdge.z);
-     var facing=Vector3.right;
-     halls.Quad(threshold+up*2.3f,-Vector3.forward*16f,up*4.6f,facing,7,0);
-     halls.Quad(threshold+up*4.66f+facing*.15f,-Vector3.forward*16f,up*.23f,facing,19,0);
-     for(int frame=-4;frame<=4;frame++){
-      var jamb=threshold+Vector3.forward*(frame*1.96f);
-      halls.Box(jamb+up*2.31f,V(.23f,4.62f,.083f),12);
+     Skin(peak,hip,back,20);
+     Skin(peak,hip,valley,20);
+     Skin(peak,valley,middle,21);
+     for(int rib=1;rib<24;rib++){
+      float t=rib/24f;
+      var x=Vector3.Lerp(valley,hip,t)+east*.12f;
+      var y=Vector3.Lerp(valley,peak,t)+east*.12f;
+      Beam(x,y,.115f,12);
      }
-     // Recessed paired vestibules beneath the east canopy.
-     var baseLine=threshold-up*threshold.y;
-     for(int k=-3;k<=3;k+=2){
-      var pair=baseLine+Vector3.forward*(k*1.96f)+facing*.22f;
-      halls.Quad(pair+up*1.67f,-Vector3.forward*3.77f,up*3.34f,facing,7,0);
-      halls.Box(pair+up*3.37f,V(.32f,.14f,3.88f),12);
-      halls.Box(pair+up*1.63f,V(.16f,3.26f,.09f),12);
-      for(int q=-1;q<=1;q+=2)
-       halls.Box(pair+up*1.32f+V(.13f,0,q*.21f),V(.07f,.96f,.052f),12);
+     Beam(peak+east*.32f,valley+east*.32f,1.07f,20);
+     Beam(middle+east*.16f,valley+east*.16f,.67f,20);
+     Beam(peak+east*.07f,middle+east*.07f,.135f,2);
+     // Horizontal transoms track the inclining sill, vertical fins taper at the eaves.
+     for(int r=1;r<15;r++){
+      float t=r/15f;
+      Beam(Vector3.Lerp(peak,middle,t)+east*.12f,Vector3.Lerp(peak,valley,t)+east*.12f,.095f,12);
      }
-     var curb=toe+Vector3.forward*(s*11.12f)+Vector3.right*4.6f;
-     halls.Quad(curb-Vector3.up*1.21f,Vector3.forward*22.25f,Vector3.right*8.75f,Vector3.up,1,0);
-     for(int n=1;n<=5;n++){
-      var entry=Vector3.Lerp(toe,ridge,n/6f);
-      var baseFoot=entry-Vector3.up*entry.y;
-      halls.Box(baseFoot+Vector3.up*entry.y*.5f,V(.19f,entry.y,.19f),2);
-      halls.Box(baseFoot+Vector3.right*4.37f+Vector3.up*.42f,V(.19f,.94f,.19f),2);
+     for(int post=1;post<11;post++){
+      float t=post/11f;
+      Beam(Vector3.Lerp(middle,valley,t)+east*.085f,Vector3.Lerp(peak,valley,t)+east*.085f,.065f,2);
      }
-     halls.Quad((ridge+toe)*.5f+Vector3.right*.09f,run,Vector3.Cross(Vector3.right,run).normalized*.47f,Vector3.right,2,0);
-     for(int rib=1;rib<12;rib++){
-      float t=rib/12f;
-      var u=Vector3.Lerp(apex,ridge,t);
-      var v=Vector3.Lerp(toe,ridge,t);
-      halls.Quad((u+v)*.5f+Vector3.right*.08f,v-u,Vector3.forward*.087f,Vector3.right,2,0);
+     for(int bay=0;bay<9;bay++){
+      var a=Vector3.Lerp(middle,valley,bay/9f);
+      var b=Vector3.Lerp(middle,valley,(bay+1)/9f);
+      var low=a-up*a.y;var next=b-up*b.y;
+      halls.Panel(low,next,b,a,22);halls.Panel(next,low,a,b,22);
+      halls.Box(low+up*a.y*.5f+east*.07f,V(.19f,a.y,.125f),12);
+      if(bay<5){
+       Beam(a+east*.31f-up*.47f,b+east*.31f-up*.47f,.084f,19);
+       halls.Box(low+east*.23f+up*1.25f,V(.083f,1.04f,.06f),12);
+      }
      }
     }
+    halls.Quad(foot+V(2.1f,.055f,0),east*3.9f,forward*43.95f,up,1,0);
    }
   }
   int first=id==1?1:4;
@@ -648,6 +652,12 @@ public partial class Drive {
    Vector3 f=span.forward,right=Vector3.Cross(Vector3.up,f),a=span.a;
    float rad=span.radius,len=span.length;
    var mesh=Tile(a+f*(len*.5f)).detail;
+   if(span.code==37&&len>180&&Mathf.Abs((a+f*len*.5f).x-352)<4){
+    for(float u=14;u<len-14;u+=8){
+     var kerb=a+f*u+right*(rad-1.15f);
+     mesh.Quad(kerb+Vector3.up*.054f,right*.105f,f*8.02f,Vector3.up,24,0);
+    }
+   }
    Pavement(span,mesh,1);if(roadClass!=1)Pavement(span,mesh,-1);
    void Stripe(float u,float v,float width,float length,int style=9){
     mesh.Quad(a+f*u+right*v+Vector3.up*.044f,right*width,f*length,Vector3.up,style,0);
@@ -929,6 +939,24 @@ public partial class Drive {
    post.Quad(pt+n*1.01f,axis*(width+.18f),Vector3.up*(width*.224f+.16f),n,2,0);
    post.Sign(pt+n*1.04f,n,width,width*.224f,(int)v[6]);
    post.Quad(pt+n*1.05f+Vector3.up*(width*.112f+.04f),axis*width,Vector3.up*.055f,n,19,0);
+  }
+  // Raised verge and parallel planting beds, leaving breaks at the driveways.
+  for(int k=0;k<29;k++){
+   float z=-37+k*7;
+   if((z> -8&&z<36)||Mathf.Abs(z-98)<8)continue;
+   var at=V(340.1f-.0068f*z,0,z);var hedge=Tile(at).detail;
+   for(int row=0;row<2;row++){
+    var basePt=at-Vector3.right*(row*2.08f);
+    if(Driveable(basePt,-.56f))continue;
+    hedge.Box(basePt+Vector3.up*.09f,V(1.49f,.25f,6.94f),1);
+    for(int m=0;m<5;m++){
+     float height=.56f+.105f*Mathf.Sin(k*3.2f+m);
+     var centre=basePt+V(0,.19f+height*.5f,m*1.36f-2.72f);
+     hedge.Box(centre,V(1.14f,height,1.38f),23);
+     hedge.Box(centre+Vector3.up*height*.51f,V(.92f,.15f,1.24f),23);
+    }
+   }
+   if(k%2==0&&!Driveable(at,-.8f))Plant(at-Vector3.right,false);
   }
   atlas.Install();
   int installed=0;
