@@ -381,6 +381,7 @@ public partial class Drive:MonoBehaviour{
  if(url.Contains("shopsview")){walker=V(-136,0,-60);look=0;pitch=-8;}
  if(url.Contains("martview")){walker=V(12,0,360);look=188;pitch=-9;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
+ if(url.Contains("gateview")){walker=V(479,1,573);look=284;pitch=-8;}
  if(url.Contains("canalview")){walker=V(132,6,961);look=197;pitch=9;}
  if(url.Contains("parkview")){walker=V(173,116,1396);look=182;pitch=14;}
  }
@@ -707,6 +708,7 @@ public partial class Drive:MonoBehaviour{
  if(mode!=2){CoastStage("entry-failed");yield break;}
  CoastStage("seated");
  if(!drive)yield break;
+ if(city&&Application.absoluteURL.Contains("route=central")){yield return CheckBoulevard();yield break;}
  if(city&&Application.absoluteURL.Contains("route=east")){
   yield return CheckEastExit();
   yield break;
@@ -722,6 +724,55 @@ public partial class Drive:MonoBehaviour{
  List<Vector3> route;
  int waypoint;
  float routeTurn;
+ // Ten minute Central-ro endurance run using normal tyre physics.
+ IEnumerator CheckBoulevard(){
+  route=new List<Vector3>();
+  for(int i=0;i<720;i++)route.Add(V(367-i*.009f,0,i-57));
+  for(int j=0;j<30;j++){
+   float a=j*Mathf.PI/30;
+   route.Add(V(351.5f+9*Mathf.Cos(a),0,663+9*Mathf.Sin(a)));
+  }
+  for(int i=0;i<720;i++)route.Add(V(342.5f+i*.014f,0,663-i));
+  for(int j=0;j<24;j++){
+   float a=j*Mathf.PI/24;
+   route.Add(V(360-7*Mathf.Cos(a),0,-57-7*Mathf.Sin(a)));
+  }
+  var startPos=route[100];var rot=Quaternion.identity;
+  FollowGrade(ref startPos,ref rot);car.SetPositionAndRotation(startPos,rot);
+  yaw=turn=v=0;waypoint=100;auto=true;
+  var last=car.position;
+  double start=Time.realtimeSinceStartupAsDouble,tick=start,prev=start;
+  float metres=0,low=1000,high=0,maxMs=0;
+  int frames=0,bucket=0,slow=0,fast=0;
+  while(mode==2){
+   var rear=car.position-car.forward*rearOffset;
+   for(int i=0;i<12;i++){
+    var diff=route[waypoint]-rear;
+    if(diff.x*diff.x+diff.z*diff.z>21)break;
+    waypoint=(waypoint+1)%route.Count;
+   }
+   var aim=car.InverseTransformDirection(route[waypoint]-rear);
+   float angle=Mathf.Atan2(2*wheelbase*aim.x,aim.x*aim.x+aim.z*aim.z)*Mathf.Rad2Deg;
+   routeTurn=Mathf.Clamp(angle*(1+.009f*v*v)/34,-1,1);
+   yield return null;
+   double now=Time.realtimeSinceStartupAsDouble;
+   float ms=(float)((now-prev)*1000);prev=now;
+   frames++;bucket++;maxMs=Mathf.Max(ms,maxMs);
+   if(ms>33.34f)slow++;
+   metres+=Vector3.Distance(last,car.position);last=car.position;
+   if(now-tick>=1){
+    float hz=(float)(bucket/(now-tick));
+    low=Mathf.Min(low,hz);high=Mathf.Max(high,hz);if(hz>=119)fast++;
+    tick=now;bucket=0;
+   }
+   if(now-start>=600||frames%300==0){
+    string label=now-start>=600?"finished":"running";
+    CoastStage($"endurance {label} {Screen.width}x{Screen.height} {now-start:F1}s {metres:F0}m avg {frames/(now-start):F1} FPS sec {low:F1}-{high:F1} 119+ {fast} slow {slow} max {maxMs:F1}ms");
+   }
+   if(now-start>=600)break;
+  }
+  auto=false;route=null;demoStop=true;yield return new WaitForSeconds(2);demoStop=false;
+ }
  IEnumerator CheckEastExit(){
   float x=car.position.x;
   route=new List<Vector3>();

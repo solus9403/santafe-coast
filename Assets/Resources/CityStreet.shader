@@ -123,6 +123,9 @@ Shader "City/Street" {
    }else if(kind<23.5){
     half leaves=tex2D(_Grass,(p.xz+p.y*float2(.34,.86))*.92).g;
     c=half3(.28,.43,.103)*(.45+leaves*.94)*(.73+.28*sun)*_CoastTint;
+   }else if(kind>26.5){
+    half leaf=tex2D(_Grass,(p.xz+p.y*.62)*1.69).g;
+    c=lerp(half3(.135,.274,.074),half3(.92,.19,.45),smoothstep(.34,.53,leaf))*(.68+.35*sun)*_CoastTint;
    }else if(kind>24.5)c=(kind<25.5?half3(.61,.055,.07):half3(.07,.25,.61))*_CoastTint;
    else c=half3(.86,.48,.61)*(.81+.19*grain)*_CoastTint;
   }

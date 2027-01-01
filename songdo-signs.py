@@ -6,10 +6,10 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 rows = [
-    ("734433", "카페", "COFFEE"),
-    ("2c5a54", "서점", "BOOKS"),
-    ("8f4333", "베이커리", "BAKERY"),
-    ("257356", "약국", "PHARMACY"),
+    ("876197","피어봄 의원","피부과   성형외과"),
+    ("443d37","WINE",""),
+    ("3c4d52","GATE  A",""),
+    ("896a4c","송도센트럴파크","PRUGIO"),
     ("16609b", "버스", "BUS STOP"),
     ("134e90", "P", ""),
     ("123655", "송도컨벤시아", "SONGDO CONVENSIA"),
@@ -31,8 +31,12 @@ def typeface(size): return ImageFont.truetype(font,size,index=int(sys.argv[2]) i
 for i,(bg,label,english) in enumerate(rows):
     y=(31-i)*64
     draw.rectangle((0,y,255,y+63),fill="#"+bg)
-    if i!=5: draw.rounded_rectangle((4,y+3,251,y+60),radius=6,outline="#dfe6e3",width=1)
-    draw.text((128,y+(21 if english else 32)),label,anchor="mm",font=typeface(min(31,238//len(label)) if english else 58),fill="#f7fafa")
+    if 4<=i<15 and i!=5: draw.rounded_rectangle((4,y+3,251,y+60),radius=6,outline="#dfe6e3",width=1)
+    if i in (24,25,26,28,29):
+        word={24:"안스베이커리",25:"LOTTERIA",26:"STARBUCKS",28:"A TWOSOME PLACE",29:"SUBWAY"}[i]
+        draw.text((128,y+32),word,anchor="mm",font=typeface(min(39,237//len(word) if i==24 else 347//len(word))),fill="#ffe283" if i==29 else "white")
+        continue
+    draw.text((128,y+(21 if english else 32)),label,anchor="mm",font=typeface(min(31,238//len(label)) if english else min(53,235//len(label))),fill="#f7fafa")
     if english: draw.text((128,y+48),english,anchor="mm",font=typeface(17),fill="#e7edf3")
 buf=io.BytesIO()
 atlas.save(buf,"PNG",optimize=True)
