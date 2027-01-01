@@ -48,6 +48,11 @@ Shader "City/Facade" {
   float joint=min(frac(brickGrid.x),frac(brickGrid.y));
   float mortar=brick*(1-smoothstep(.04,.1,joint))*(1-smoothstep(.12,.66,aa.y*32));
   wall=lerp(wall,half3(.705,.66,.602),mortar);
+  float2 tile=uv/float2(1.44,1.115);
+  float2 cuts=smoothstep(.474,.5,abs(frac(tile)-.5));
+  float grout=max(cuts.x,cuts.y)*(1-smoothstep(.08,.38,aa.x));
+  wall*=1-stone*.17*grout;
+  wall=lerp(wall,half3(.46,.525,.553)*(.86+.28*seed),ribbon*.66);
   wall*=(.76+.47*grit)*(.57+.48*sun);
   float bevel=min(edges.x-frame.x,edges.y-frame.y);
   float trim=1-smoothstep(.006,.034+aa.x,abs(bevel));

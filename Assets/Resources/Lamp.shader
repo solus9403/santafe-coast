@@ -14,7 +14,7 @@ Shader "Coast/Lamp" {
  float2 p=i.uv-.5;
  p.x*=1.64;
  float2 m=p*276+_MapPose.xz;
- float3 mask=tex2D(_SongdoMap,(m+float2(1000,800))/2400).rgb;
+ float3 mask=tex2D(_SongdoMap,(m+float2(1600,3000))/float2(2560,4800)).rgb;
  float3 col=lerp(float3(.045,.11,.15),float3(.015,.24,.35),mask.b);
  col=lerp(col,float3(.32,.44,.49),mask.r);
  col=lerp(col,float3(.95,.65,.31),1-smoothstep(6,8,length(m+float2(2.4,0))));

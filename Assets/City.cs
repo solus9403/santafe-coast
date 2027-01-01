@@ -206,6 +206,22 @@ public partial class Drive {
    SurfacePart(8,4,crown,V(1.28f,style==0?.96f:1.41f,1.27f),false);
    SurfacePart(6,3,crown+V(.54f,.43f,-.39f),V(.92f,.83f,.86f),false);
   }
+  // Break the silhouette with clusters of small elliptical leaves at branch tips.
+  for(int i=0;i<9;i++){
+   float a=tau*i/9;
+   var outward=V(Mathf.Cos(a),0,Mathf.Sin(a));
+   var across=Vector3.Cross(Vector3.up,outward);
+   for(int j=0;j<18;j++){
+    var root=outward*((i%2==0?2.66f:2.04f)+.24f*Mathf.Cos(j*2.31f))
+     +across*Mathf.Sin(j*2.4f)*.55f+Vector3.up*(4.66f+Mathf.Cos(j*1.81f+i)*.69f);
+    var tip=root+outward*.39f+Vector3.up*(.31f*Mathf.Sin(j+i));
+    var edge=across*.11f+Vector3.up*(.13f*Mathf.Cos(j));
+    int n=points.Count;
+    points.Add(root);points.Add((root+tip)*.5f-edge);points.Add(tip);points.Add((root+tip)*.5f+edge);
+    col.Add(baseLeaf*.62f);col.Add(baseLeaf*.84f);col.Add(baseLeaf*1.19f);col.Add(baseLeaf);
+    tri.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+   }
+  }
   SurfacePart(9,5,V(0,5.55f,0),V(1.84f,1.21f,1.84f),false);
   var mesh=new Mesh{name="Street canopy"};
   mesh.SetVertices(points);mesh.SetTriangles(tri,0);mesh.SetColors(col);mesh.RecalculateNormals();
@@ -217,14 +233,14 @@ public partial class Drive {
   public readonly DistrictMesh facades=new(),land=new(),asphalt=new(),detail=new();
   public readonly Panels heads=new();
  }
- // Road mask, spill field and waterways use a shared 2.4 km square.
+ // Road mask, spill field and waterways use a shared 2.56 × 4.8 km mask.
  sealed class Wayfinder {
-  const int size=1024;
-  const float pixel=2400f/size;
-  readonly Color32[] pixels=new Color32[size*size];
-  static int X(float p)=>Mathf.Clamp(Mathf.FloorToInt((p+1000)/pixel),0,size-1);
-  static int Z(float p)=>Mathf.Clamp(Mathf.FloorToInt((p+800)/pixel),0,size-1);
-  static Vector3 Pt(int x,int z)=>new Vector3((x+.5f)*pixel-1000,0,(z+.5f)*pixel-800);
+  const int size=1024,rows=1920;
+  const float pixel=2560f/size;
+  readonly Color32[] pixels=new Color32[size*rows];
+  static int X(float p)=>Mathf.Clamp(Mathf.FloorToInt((p+1600)/pixel),0,size-1);
+  static int Z(float p)=>Mathf.Clamp(Mathf.FloorToInt((p+3000)/pixel),0,rows-1);
+  static Vector3 Pt(int x,int z)=>new Vector3((x+.5f)*pixel-1600,0,(z+.5f)*pixel-3000);
   public void Road(StreetSegment segment,Bounds box){
    for(int z=Z(box.min.z);z<=Z(box.max.z);z++)for(int x=X(box.min.x);x<=X(box.max.x);x++)
     if(segment.Contains(Pt(x,z),0))pixels[z*size+x].r=255;
@@ -244,7 +260,7 @@ public partial class Drive {
     }
   }
   public void Install(){
-   var texture=new Texture2D(size,size,TextureFormat.RGBA32,true,true){
+   var texture=new Texture2D(size,rows,TextureFormat.RGBA32,true,true){
     name="Songdo roads, lamplight and canal",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
    texture.SetPixels32(pixels);texture.Apply(true,true);
    Shader.SetGlobalTexture("_SongdoMap",texture);
@@ -257,6 +273,13 @@ public partial class Drive {
   Vector3 up=Vector3.up,centre=box.center;
   float seed=Random.value;
   int style=id!=0||h>80?0:h>32?2:Random.Range(0,4);
+  // Mapped land use drives the exterior family. Stable variation within each block.
+  int use=id>=9?id:0;
+  if(use!=0){
+   seed=.18f+.72f*Mathf.PerlinNoise(centre.x*.027f+41,centre.z*.029f+92);
+   style=use==11?2:use==12?3:use==13?0:use==14?1:2;
+   id=0;
+  }
   bool market=(centre-V(7,0,272)).sqrMagnitude<1500&&h<30;
   bool hotel=(centre-V(-133,0,440)).sqrMagnitude<2500&&h>50;
   if(market){style=2;seed=.66f;}
@@ -426,7 +449,58 @@ public partial class Drive {
    Vector3 delta=b-a,normal=Vector3.Cross(up,delta).normalized;
    float length=delta.magnitude;
    if(length<.01f)continue;
-   bool store=id==0&&h>5&&h<45;
+   if(use==9||use==10){
+    bool mall=use==9;
+    var basePoint=(a+b)*.5f;var tangent=delta/length;
+    void Strip(float low,float high,int material,float inset){
+     land.Quad(basePoint+up*((low+high)*.5f)+normal*inset,delta,up*(high-low),normal,material,seed);
+    }
+    if(mall){
+     Strip(0,5.6f,29,0);Strip(5.6f,13.3f,31,0);Strip(13.3f,h,32,0);
+     if(length>12){
+      Strip(4.98f,5.33f,2,.13f);Strip(h-.34f,h,2,.12f);
+      int bays=Mathf.CeilToInt(length/5.2f);
+      for(int k=0;k<bays;k++){
+       var p=Vector3.Lerp(a,b,(k+.5f)/bays);
+       trim.Quad(p+normal*.28f+up*2.73f,tangent*.37f,up*5.46f,normal,12,0);
+       if(k%5<3)trim.Quad(p+normal*.22f+up*17.09f,delta*.998f/bays,up*7.45f,normal,30,0);
+      }
+      if(normal.z>.9f&&basePoint.z> -1140&&length>60){
+       land.Sign(basePoint+normal*.31f+up*9.34f,normal,39,5.48f,7);
+       var entrance=basePoint+tangent*39;
+       trim.Quad(entrance+normal*2+up*5.51f,tangent*16,normal*4.3f,up,12,0);
+       for(int side=-1;side<=1;side+=2)trim.Box(entrance+tangent*side*7+normal*3.84f+up*2.7f,V(.36f,5.4f,.36f),2);
+      }
+     }
+    }else{
+     Strip(0,h,33,0);Strip(h*.67f,h*.85f,29,.035f);
+     if(length>24){
+      int bays=Mathf.CeilToInt(length/12);
+      for(int k=0;k<bays;k++){
+       var p=Vector3.Lerp(a,b,(k+.5f)/bays);
+       land.Quad(p+up*h*.5f+normal*.12f,tangent*1.24f,up*h,normal,12,0);
+      }
+      Strip(h-.57f,h,12,.16f);
+      if(length>50&&basePoint.z< -2620&&basePoint.x< -815&&basePoint.x> -1000&&normal.z< -.92f){
+       land.Sign(basePoint+normal*.42f+up*h*.49f,normal,32,4.1f,15);
+      }
+     }
+    }
+    continue;
+   }
+   bool store=id==0&&h>5&&h<45&&use!=11&&use!=14;
+   if(use==11&&length>12){
+    var mid=(a+b)*.5f;
+    for(int jx=0;jx<3;jx++){
+     var strip=mid+delta*((jx-1)*.39f)+normal*.24f;
+     land.Quad(strip+up*h*.5f,delta.normalized*(jx==1?2.45f:1.13f),up*h,normal,jx==1?32:31,seed);
+    }
+    land.Quad(mid+up*(h+.56f),delta,up*1.13f,normal,31,seed);
+   }
+   if(use==13&&length>12){
+    for(int side=-1;side<=1;side+=2)
+     land.Quad((a+b)*.5f+delta*(side*.46f)+normal*.3f+up*h*.5f,delta.normalized*1.12f,up*h,normal,32,seed);
+   }
    float plinth=store?4:0;
    if(store)blocks.Quad((a+b)*.5f+up*2,delta,up*4,normal,4,seed);
    blocks.Panel(a+up*plinth,b+up*plinth,top[j]+up*h,top[i]+up*h,style,seed);
@@ -675,7 +749,7 @@ public partial class Drive {
    return t;
   }
   var ground=new DistrictMesh();
-  for(int x=-1600;x<1600;x+=20)for(int z=-1260;z<2160;z+=20)
+  for(int x=-2080;x<1600;x+=20)for(int z=-3400;z<2160;z+=20)
    ground.Quad(V(x+10,-.155f,z+10),Vector3.right*20,Vector3.forward*20,Vector3.up,0,99);
   ground.Install(transform,new Material(paving){renderQueue=1900},0);
   // Songdo.txt is compact, little-endian local geometry after four licence lines.
@@ -754,7 +828,9 @@ public partial class Drive {
      proxy.Quad(p+u*4.6f,e*2,u*6,Vector3.Cross(u,e).normalized,17,n);
     }
    }
-   g.gameObject.layer=10;g.localScale=Vector3.one*Random.Range(.84f,1.37f);
+   g.gameObject.layer=10;float scale=Random.Range(.84f,1.24f);
+   float spread=wild?Random.Range(.84f,1.32f):p.z< -1000?.78f:1;
+   g.localScale=V(spread,Random.Range(.94f,1.23f),spread)*scale;
    g.localRotation=Quaternion.Euler(0,Random.Range(0,360),0);
    g.gameObject.AddComponent<MeshFilter>().sharedMesh=trees[Random.Range(wild?0:1,3)];
    g.gameObject.AddComponent<MeshRenderer>().sharedMaterial=foliage;
@@ -775,7 +851,7 @@ public partial class Drive {
    for(int s=-1;s<=1;s+=2){
     var dir=normal*s;
     mesh.Quad(p+arm*.5f+up*7.48f+dir*.06f,arm*s,up*.147f,dir,2,0);
-    if(sign>0)mesh.Sign(p+arm.normalized*1.81f+up*5.98f+dir*.082f,dir,3.86f,.965f,sign);
+    if(sign>0)mesh.Sign(p+arm.normalized*1.81f+up*5.98f+dir*.082f,dir,3.86f,.965f,sign==15?1:sign==16?5:sign);
    }
    mesh.Box(lamp+up*.13f,V(.72f,.2f,.72f),2);
    tile.heads.Box(lamp,V(.68f,.07f,.68f),rot);
@@ -783,7 +859,7 @@ public partial class Drive {
   }
   // Railings across roads clipped by the finite play area.
   void Barrier(Vector3 p,Vector3 f,float radius){
-   if(p.x>-784.9f&&p.x<824.9f&&p.z>-624.9f&&p.z<1524.9f)return;
+   if(p.x>-1499.9f&&p.x<824.9f&&p.z>-2849.9f&&p.z<1524.9f)return;
    var right=Vector3.Cross(Vector3.up,f);var mesh=Tile(p).detail;
    var fence=p+f*(radius-.2f)+Vector3.up*.88f;
    for(int j=-1;j<=1;j+=2){
@@ -856,6 +932,46 @@ public partial class Drive {
     if(!Driveable(pole,-.33f)&&!BuildingAt(pole,.35f))Pole(pole,-right*side*3.4f,along<18?span.code>>2:0);
     var sapling=pole+right*(side*1.26f)+f*7.9f;
     if(!Driveable(sapling,-1.2f)&&!BuildingAt(sapling,1.52f))Plant(sapling,false);
+    if(span.code>=32&&along+21<len-10){
+     var second=sapling+f*16.7f;
+     if(!Driveable(second,-1.3f)&&!BuildingAt(second,1.6f))Plant(second,false);
+     var up=Vector3.up;
+     var point=pole+f*3.3f;
+     var meshAt=Tile(point).detail;
+     if(Driveable(point,-.35f)||BuildingAt(point,.65f))continue;
+     // Short pedestrian guard sections and reflective kerb markers.
+     for(int k=0;k<3;k++){
+      var foot=point+f*(k*1.8f);
+      meshAt.Box(foot+up*.53f,V(.082f,1.04f,.082f),2);
+      meshAt.Box(foot+up*.91f,V(.09f,.1f,.09f),6);
+     }
+     for(int r=0;r<2;r++){
+      var bar=point+f*1.8f+up*(.45f+.57f*r);
+      meshAt.Quad(bar,f*3.6f,up*.064f,right,12,0);
+      meshAt.Quad(bar,-f*3.6f,up*.064f,-right,12,0);
+     }
+     if(span.code>=60){
+      for(int k=0;k<6;k++){
+       var bed=sapling+f*(k*2.1f)+right*side*2.8f;
+       if(Driveable(bed,-.8f)||BuildingAt(bed,1))continue;
+       float ht=.72f+Mathf.PerlinNoise(bed.x*.09f,bed.z*.09f)*.82f;
+       Vector3 Rim(int index,float radius,float height){
+        float az=tau*(index%8)/8;
+        float offset=.095f*Mathf.Sin(az*3+bed.z);
+        return bed+V(Mathf.Cos(az)*(radius+offset),.1f+ht*height+offset,Mathf.Sin(az)*(radius+offset));
+       }
+       for(int j=0;j<8;j++){
+        var tip=bed+up*(ht+.19f);
+        var l=Rim(j,.96f,.58f);var r=Rim(j+1,.96f,.58f);
+        var tl=Rim(j,.58f,.92f);var tr=Rim(j+1,.58f,.92f);
+        meshAt.Panel(Rim(j,.76f,0),Rim(j+1,.76f,0),r,l,23);
+        meshAt.Panel(l,r,tr,tl,23);
+        meshAt.Panel(tl,tr,tip,tip,23);
+       }
+       if(k==3&&bed.z< -2500&&!Driveable(bed+right*side*3,-2)&&!BuildingAt(bed+right*side*3,2))Plant(bed+right*side*3,true);
+      }
+     }
+    }
    }
   }
   foreach(var stop in busStops){

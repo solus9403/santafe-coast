@@ -2,13 +2,13 @@ using UnityEngine;
 using System.Collections.Generic;
 public partial class Drive {
  // Smoothed Copernicus relative relief on a 40 m local lattice.
- static readonly float[] levels=new float[81*71];
+ static readonly float[] levels=new float[81*121];
  static void LoadLevels(){
   var data=System.Convert.FromBase64String(Resources.Load<TextAsset>("Relief").text);
   for(int i=0;i<levels.Length;i++)levels[i]=System.BitConverter.ToInt16(data,2*i)*.001f;
  }
  static float Elevation(Vector3 p){
-  float x=Mathf.Clamp(p.x*.025f+40,0,79.999f),z=Mathf.Clamp(p.z*.025f+25,0,69.999f);
+  float x=Mathf.Clamp(p.x*.025f+40,0,79.999f),z=Mathf.Clamp(p.z*.025f+75,0,119.999f);
   int i=(int)x+81*(int)z;
   x-=(int)x;z-=(int)z;
   return Mathf.Lerp(Mathf.Lerp(levels[i],levels[i+1],x),Mathf.Lerp(levels[i+81],levels[i+82],x),z);

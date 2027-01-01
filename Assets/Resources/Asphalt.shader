@@ -53,7 +53,7 @@ void surf(Input i,inout SurfaceOutputStandard o){
  float strength=beam*(lobes.x+lobes.y)*(.55+.16*_HighBeam);
  float2 pool=float2(uv.x*4.33333-9.77,(frac(uv.y*.15)-.5)*28.53);
  float street=exp2(-dot(pool,pool*float2(.028,.016)));
- if(_City>.5)street=tex2D(_SongdoMap,(i.worldPos.xz+float2(1000,800))/2400).g;
+ if(_City>.5)street=tex2D(_SongdoMap,(i.worldPos.xz+float2(1600,3000))/float2(2560,4800)).g;
  float back=smoothstep(2.28,2.9,-local.y)*(1-smoothstep(3,6,-local.y))*(1-smoothstep(.5,1.8,abs(p.x-.71)));
  o.Emission=base*(_Darkness*(strength*half3(.76,.89,1)+street*half3(.87,.63,.36))
    +back*(half3(.52,.01,.005)*(.18*_Darkness+.78*_Braking)+_Reverse*half3(.46,.53,.61)));

@@ -70,7 +70,7 @@ Shader "City/Street" {
    base=half3(.74,.78,.81)*(.86+.25*grain-.15*seam);
   }
   half3 c=base*_CoastTint*(.59+.48*sun);
-  float spill=tex2D(_SongdoMap,(p.xz+float2(1000,800))/2400).g;
+  float spill=tex2D(_SongdoMap,(p.xz+float2(1600,3000))/float2(2560,4800)).g;
   c+=base*half3(.93,.61,.335)*_Darkness*spill;
   if(kind>7.5&&kind<8.5){
    float2 atlas=float2(.005+.99*i.info.x,(i.info.w+.017+.966*i.info.y)*.03125);
@@ -123,6 +123,13 @@ Shader "City/Street" {
    }else if(kind<23.5){
     half leaves=tex2D(_Grass,(p.xz+p.y*float2(.34,.86))*.92).g;
     c=half3(.28,.43,.103)*(.45+leaves*.94)*(.73+.28*sun)*_CoastTint;
+   }else if(kind>30.5){
+    float2 panel=face/float2(2.45,1.08);
+    float2 seam=abs(frac(panel)-.5);
+    float joint=max(smoothstep(.485,.5,seam.x),smoothstep(.475,.5,seam.y));
+    half3 paint=kind<31.5?half3(.89,.857,.788):kind<32.5?half3(.25,.288,.331):half3(.58,.631,.673);
+    float rib=kind>31.5&&kind<32.5?.16*cos(face.x*28)*(1-smoothstep(.04,.24,fwidth(face.x))):0;
+    c=paint*(.81+.22*grain-.18*joint+rib)*(.69+.37*sun)*_CoastTint;
    }else if(kind>27.5){
     float3 v=normalize(_WorldSpaceCameraPos-p);
     float3 sky=reflect(-v,n);
@@ -150,7 +157,7 @@ Shader "City/Street" {
    else c=half3(.86,.48,.61)*(.81+.19*grain)*_CoastTint;
   }
   if(i.info.w>98.5){
-   half4 region=tex2D(_SongdoMap,(p.xz+float2(1000,800))/2400);
+   half4 region=tex2D(_SongdoMap,(p.xz+float2(1600,3000))/float2(2560,4800));
    half3 lawn=half3(.25,.409,.155)*(.65+.65*tex2D(_Grass,p.xz*.064).g);
    half3 under=lerp(c,lawn*_CoastTint,region.a);
    under=lerp(under,half3(.066,.238,.28)*_CoastTint,region.b);

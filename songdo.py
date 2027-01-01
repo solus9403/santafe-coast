@@ -1,6 +1,6 @@
 """Build the driving map from a local OSM XML extract.
 
-Source bbox longitude/latitude 126.624,37.376,126.660,37.401.
+Source bbox longitude/latitude 126.615,37.348,126.690,37.405.
 Map data © OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright
 Usage: python3 songdo.py path/to/songdo.osm
@@ -21,7 +21,7 @@ from shapely.geometry.polygon import orient
 from shapely.ops import polygonize, unary_union
 
 data = ET.parse(sys.argv[1])
-bounds = box(-785, -625, 825, 1525)
+bounds = box(-1500, -2850, 825, 1525)
 out = bytearray()
 counts = collections.Counter()
 
@@ -37,7 +37,7 @@ def tags(obj):
 nodes = {n.get("id"): local(n) for n in data.iter("node")}
 ways = {w.get("id"): [nodes[n.get("ref")] for n in w.findall("nd")] for w in data.iter("way")}
 roads = []
-signs = ["컨벤시아대로", "센트럴로", "테크노파크로", "하모니로", "인천타워대로", "해돋이로", "아트센터대로"]
+signs = ["컨벤시아대로", "센트럴로", "테크노파크로", "하모니로", "인천타워대로", "해돋이로", "아트센터대로", "송도국제대로", "송도바이오대로"]
 def pack(fmt, *values):
     out.extend(struct.pack("<" + fmt, *values))
 
@@ -45,6 +45,7 @@ def emit(kind, coords, info=0, geom_id=0):
     pts = np.rint(np.asarray(coords, dtype=float)[:, :2] * 10).astype("<i2")
     if kind not in ("r", "f"):
         pts = pts[:-1]
+    if np.max(np.abs(np.asarray(coords))) > 3276: raise ValueError("outside decimetre grid")
     if len(pts) < (2 if kind in ("r", "f") else 3):
         return
     counts[kind] += 1
@@ -95,7 +96,7 @@ for w in data.iter("way"):
         for line in parts(LineString(pts).intersection(bounds), "LineString"):
             if line.length < (1 if road else 8): continue
             if road:
-                roads.append((line.simplify(.32),width,style))
+                roads.append((line.simplify(.32).segmentize(220),width,style))
             elif line.distance(Polygon([(-12,220),(180,300),(600,1350),(-170,1450)])) < 85:
                 emit("f",line.simplify(.8).coords, 25)
     if len(pts)<4 or pts[0]!=pts[-1]: continue
@@ -109,11 +110,26 @@ for w in data.iter("way"):
             landmarks[i]=8
             height=number(t.get("height")) or 5.2
         if landmarks.get(i)==6:height=14
-        for shape in parts(poly,"Polygon"):
+        use=t["building"]
+        if i not in landmarks:
+            if use in ("industrial","warehouse"): landmarks[i]=10
+            elif use in ("apartments","residential","dormitory"): landmarks[i]=11
+            elif use in ("retail","supermarket"): landmarks[i]=12
+            elif use in ("office","commercial"): landmarks[i]=13
+            elif use in ("school","university","college"): landmarks[i]=14
+        if landmarks.get(i)==10: height=max(9,height*1.65)
+        for shape in parts(poly if bounds.covers(poly) else poly.intersection(bounds),"Polygon"):
             if shape.area>20:
                 emit("b",orient(shape.simplify(.55)).exterior.coords,round(height*10),landmarks.get(i,0))
     else: area(w,poly)
 
+# Hyundai Premium Outlet (OSM relation 10147599). Split across the open
+# courtyard so collision and the map can both use simple, hole-free rings.
+mall=Polygon(ways["317191822"],[ways["733889868"]]).buffer(0)
+for half in (box(0,-1195,400,-950),box(0,-1400,400,-1195)):
+    for wing in parts(mall.intersection(half),"Polygon"):
+        assert not wing.interiors
+        emit("b",orient(wing).exterior.coords,221,9)
 for r in data.iter("relation"):
     t=tags(r)
     if t.get("natural")!="water" and t.get("leisure")!="park": continue

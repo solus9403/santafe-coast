@@ -381,6 +381,8 @@ public partial class Drive:MonoBehaviour{
  if(url.Contains("shopsview")){walker=V(-136,0,-60);look=0;pitch=-8;}
  if(url.Contains("martview")){walker=V(12,0,360);look=188;pitch=-9;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
+ if(url.Contains("outletview")){walker=V(193,1,-1082);look=150;pitch=-11;}
+ if(url.Contains("bioview")){walker=V(-1001,1,-2708);look=36;pitch=-6;}
  if(url.Contains("bowlview")){walker=V(-12,1,1211);look=41;pitch=-10;}
  if(url.Contains("gview")){walker=V(56,4,1364);look=62;pitch=-26;}
  if(url.Contains("poscoview")){walker=V(50,3,562);look=163;pitch=-25;}
@@ -715,6 +717,14 @@ public partial class Drive:MonoBehaviour{
  if(city&&Application.absoluteURL.Contains("route=east")){
   yield return CheckEastExit();
   yield break;
+ }
+ if(city&&Application.absoluteURL.Contains("route=south")){
+  bool bio=Application.absoluteURL.Contains("bio");
+  var p=bio?V(-1080,0,-2710):V(150,0,-1096);
+  yaw=90;var rot=Quaternion.Euler(0,yaw,0);FollowGrade(ref p,ref rot);car.SetPositionAndRotation(p,rot);
+  auto=true;int count=Time.frameCount;yield return new WaitForSeconds(7);auto=false;
+  CoastStage("drive "+mode+" "+Vector3.Distance(p,car.position)+" "+v+" "+(Time.frameCount-count));
+  demoStop=true;yield return new WaitForSeconds(3);demoStop=false;CoastStage("stopped "+v);yield break;
  }
  var origin=car.position;auto=true;int first=Time.frameCount;
  yield return new WaitForSeconds(3);auto=false;
