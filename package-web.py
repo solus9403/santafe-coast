@@ -22,3 +22,31 @@ for key,ext,mime in [('loader','loader.js','application/javascript'),('dataUrl',
   parts.append(name)
  build['files'][key]=dict(parts=parts,gzip=gz,mime=mime)
 (dst/'manifest.js').write_text('const build='+json.dumps(build)+';')
+
+# Keep local/offline builds self-contained. Sites accepts at most 256 MiB.
+if '--sites' in sys.argv:
+ names=(root/'Assets/Resources/Scan2.txt').read_text().splitlines()[1:]
+ base='https://raw.githubusercontent.com/solus9403/santafe-coast/4e1cba9f50d9f4f3fcb0f5bedca97884379646f1/Originals/'
+ remote={}
+ for name in names:
+  path=dst/name
+  assert path.parent==dst and name.startswith('scan-')
+  remote[name]=hashlib.sha256(path.read_bytes()).hexdigest()
+  path.unlink()
+ js="""// Only these immutable scan chunks are hosted separately.
+{
+ const chunks=new Map(Object.entries(%s));
+ const localFetch=window.fetch.bind(window);
+ window.fetch=async function(request,options){
+  if(!chunks.has(request))return localFetch(request,options);
+  const r=await localFetch(%s+request,{credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!r.ok)throw Error('Scan download failed');
+  const data=await r.arrayBuffer();
+  const hash=await crypto.subtle.digest('SHA-256',data);
+  if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==chunks.get(request))
+   throw Error('Scan hash mismatch');
+  return new Response(data);
+ };
+}
+"""%(json.dumps(remote),json.dumps(base))
+ (dst/'manifest.js').write_text(js+(dst/'manifest.js').read_text())
