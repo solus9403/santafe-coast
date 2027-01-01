@@ -381,6 +381,7 @@ public partial class Drive:MonoBehaviour{
  if(url.Contains("shopsview")){walker=V(-136,0,-60);look=0;pitch=-8;}
  if(url.Contains("martview")){walker=V(12,0,360);look=188;pitch=-9;}
  if(url.Contains("signalview")){walker=signalEye;look=signalLook;pitch=-6;}
+ if(url.Contains("canalview")){walker=V(132,6,961);look=197;pitch=9;}
  if(url.Contains("parkview")){walker=V(173,116,1396);look=182;pitch=14;}
  }
 

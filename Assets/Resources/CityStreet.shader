@@ -111,12 +111,20 @@ Shader "City/Street" {
     float fres=pow(1-abs(dot(eye,n)),3);
     half lit=step(.83,frac(floor(p.z*.44)*.719));
     c=lerp(half3(.034,.098,.11),half3(.34,.48,.52),saturate(.14+fres+p.y*.012+grain.g*.08))*_CoastTint;
-    if(kind>21.5)c*=.48;
+    float3 ray=reflect(-eye,n);
+    float col=floor(ray.z*9);
+    float horizon=.12+.39*frac(col*.618+.41);
+    half shadow=1-smoothstep(horizon-.012,horizon+.012,ray.y);
+    half bar=step(.88,frac(ray.y*48))*shadow;
+    c=lerp(c,half3(.49,.63,.74)*_CoastTint,.22*(1-shadow));
+    c*=.97-.31*shadow+.17*bar;
+    if(kind>21.5)c*=.54;
     c+=half3(.73,.49,.23)*_Darkness*(.09+.22*lit);
    }else if(kind<23.5){
     half leaves=tex2D(_Grass,(p.xz+p.y*float2(.34,.86))*.92).g;
     c=half3(.28,.43,.103)*(.45+leaves*.94)*(.73+.28*sun)*_CoastTint;
-   }else c=half3(.86,.48,.61)*(.81+.19*grain)*_CoastTint;
+   }else if(kind>24.5)c=(kind<25.5?half3(.61,.055,.07):half3(.07,.25,.61))*_CoastTint;
+   else c=half3(.86,.48,.61)*(.81+.19*grain)*_CoastTint;
   }
   if(i.info.w>98.5){
    half4 region=tex2D(_SongdoMap,(p.xz+float2(1000,800))/2400);

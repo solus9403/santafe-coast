@@ -279,6 +279,11 @@ public partial class Drive {
     Vector3 left=pts[j],right=pts[(j+1)%pts.Length],run=right-left;
     Vector3 outDir=Vector3.Cross(up,run).normalized;
     if(id==8){
+     for(float x=.3f;x<run.magnitude;x+=.62f){
+      var basePt=left+run.normalized*x+outDir*.24f;
+      trim.Quad(basePt+up*(h-.33f),run.normalized*.18f,up*.66f,outDir,3,0);
+      trim.Quad(basePt+up*(h-.04f)+outDir*.45f,run.normalized*.132f,outDir*1.18f,-up,3,0);
+     }
      var eave=outDir*1.25f+up*h;
      land.Panel(left+eave,right+eave,Vector3.Lerp(right,centre,.64f)+up*(h+2.53f),Vector3.Lerp(left,centre,.64f)+up*(h+2.53f),16);
      land.Panel(left+eave-up*.3f,right+eave-up*.3f,right+eave,left+eave,3);
@@ -364,7 +369,7 @@ public partial class Drive {
    if(!store||length<9)continue;
    // Retail podiums around the plaza. The second storey alternates recessed
    // blue glazing and bronze vertical screens, behind a stone cornice.
-   if(centre.sqrMagnitude<540000 && h>8){
+   if((centre.sqrMagnitude<540000 || (centre.x>365&&centre.x<510&&centre.z>330&&centre.z<1050)) && h>8){
     var heading=delta.normalized;
     var sill=(a+b)*.5f+normal*.27f;
     trim.Quad(sill+up*7.91f,delta,up*.42f,normal,12,0);
@@ -386,6 +391,12 @@ public partial class Drive {
     var door=Vector3.Lerp(a,b,(q+.5f)/count)+normal*.035f;
     trim.Quad(door+up*1.4f,axis*2.6f,up*2.8f,normal,7,0);
     trim.Quad(door+up*1.4f+normal*.018f,axis*.085f,up*2.8f,normal,2,0);
+    if(centre.x>365&&centre.x<510&&centre.z>330&&centre.z<1050){
+     var canopy=door+normal*.91f+up*3.04f;
+     trim.Quad(canopy,axis*5.4f,normal*1.79f,up,3,0);
+     trim.Quad(canopy+normal*.89f,axis*5.4f,up*.22f,normal,12,0);
+     trim.Quad(canopy+normal*.9f-up*.14f,axis*5.31f,up*.052f,normal,19,0);
+    }
     int shop=(q+Mathf.FloorToInt(seed*20))%4;
     float fascia=Mathf.Min(5.5f,length/count-.4f);
     trim.Quad(door+normal*.58f+up*3.56f,axis*fascia,up*.93f,normal,2,0);
@@ -957,6 +968,71 @@ public partial class Drive {
     }
    }
    if(k%2==0&&!Driveable(at,-.8f))Plant(at-Vector3.right,false);
+  }
+  // Central-ro, between the two individually mapped carriageways.
+  for(int j=0;j<49;j++){
+   float z=-58+8*j;
+   if(Mathf.Abs(z-170)<13||Mathf.Abs(z-211)<12||Mathf.Abs(z-241)<12)continue;
+   var p=V(359.4f-z*.0068f,0,z);
+   var verge=Tile(p).detail;
+   verge.Box(p+V(0,.087f,0),V(1.62f,.20f,7.98f),1);
+   for(int k=0;k<4;k++){
+    float h=.54f+.2f*Mathf.PerlinNoise(j*.46f,k*.68f);
+    var root=p+V(0,.16f,k*2-3);
+    verge.Box(root+V(0,h*.5f,0),V(1.42f,h,1.995f),23);
+    verge.Box(root+V(0,h,0),V(1.1f,.12f,1.86f),23);
+   }
+  }
+  // Exhibition plaza planters and tapered flag standards beside the hotel approach.
+  for(int j=0;j<5;j++){
+   for(int k=-2;k<=2;k++){
+    if(k==0)continue;
+    var p=V(332,0,-27+j*44+k*6);
+    var m=Tile(p).detail;
+    m.Box(p+V(0,.32f,0),V(1.12f,.64f,1.12f),3);
+    m.Box(p+V(0,.62f,0),V(1.23f,.12f,1.23f),12);
+    m.Box(p+V(0,.83f,0),V(1.04f,.38f,1.04f),23);
+   }
+  }
+  for(int k=0;k<5;k++){
+   var p=V(318-k*5,0,219);
+   if(BuildingAt(p,.4f))continue;
+   var m=Tile(p).detail;
+   m.Box(p+V(0,5,0),V(.113f,10,.113f),12);
+   m.Box(p+V(0,.24f,0),V(.55f,.48f,.55f),1);
+   for(int j=0;j<6;j++){
+    Vector3 FlagPt(int t)=>p+V(.42f*t,9.96f-t*.042f,.21f*Mathf.Sin(t*1.34f+k));
+    var l=FlagPt(j);var r=FlagPt(j+1);var drop=V(0,1.46f,0);
+    m.Panel(l,r,r-drop,l-drop,k%2==0?26:12);
+    m.Panel(r,l,l-drop,r-drop,k%2==0?26:12);
+   }
+   m.Quad(p+V(0,.063f,6),V(.13f,0,-.075f),V(3,0,5),Vector3.up,6,0);
+   m.Quad(p+V(-2.5f,.063f,6),V(.13f,0,-.075f),V(3,0,5),Vector3.up,6,0);
+  }
+  // Hanok footbridge along the mapped 2.5 m path. Preserve walkable deck elevation.
+  {
+   var deck=Tile(V(133,0,918)).land;
+   for(int i=0;i<22;i++){
+    var p=V(107.25f+2.5f*i,0,919-(i+.5f)/22);
+    deck.Box(p,V(2.502f,.24f,3.84f),15);
+    foreach(int side in new[]{-1,1}){
+     var post=p+V(0,0,side*1.82f);
+     deck.Box(post+V(0,.63f,0),V(.108f,1.28f,.108f),2);
+     deck.Box(post+V(0,1.29f,0),V(.14f,.09f,.14f),19);
+     for(int r=0;r<4;r++)deck.Box(post+V(0,.37f+.28f*r,0),V(2.51f,r==3?.09f:.033f,.08f),r==3?3:12);
+    }
+   }
+  }
+  // Red-roofed water taxi, white tapered hull, dark wraparound glazing.
+  {
+   var p=V(193,0,426);var boat=Tile(p).land;
+   boat.Box(p+V(0,.32f,0),V(3.1f,.78f,8),12);
+   boat.Box(p+V(0,1.42f,-.43f),V(2.82f,1.43f,6.82f),22);
+   boat.Box(p+V(0,2.19f,-.43f),V(3.13f,.22f,7.18f),25);
+   for(int j=0;j<6;j++){
+    boat.Box(p+V(0,.33f,4.13f+j*.26f),V(3.08f-j*.48f,.78f,.26f),12);
+    boat.Box(p+V(0,1.42f,-3.8f+j*1.35f),V(2.92f,1.47f,.107f),25);
+   }
   }
   atlas.Install();
   int installed=0;
