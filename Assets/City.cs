@@ -114,7 +114,7 @@ public partial class Drive {
    if(style==5||style==11){
     void Triangle(Vector3 a,Vector3 b,Vector3 c,int depth){
      float ab=(b-a).sqrMagnitude,bc=(c-b).sqrMagnitude,ca=(a-c).sqrMagnitude;
-     if(depth<12&&Mathf.Max(ab,Mathf.Max(bc,ca))>900){
+     if(depth<12&&Mathf.Max(ab,Mathf.Max(bc,ca))>(a.x>145&&a.x<370&&a.z>350&&a.z<1090?36:900)){
       if(bc>ab&&bc>=ca){var q=a;a=b;b=c;c=q;}
       else if(ca>ab&&ca>bc){var q=c;c=b;b=a;a=q;}
       var m=(a+b)*.5f;Triangle(a,m,c,depth+1);Triangle(m,b,c,depth+1);return;
@@ -516,7 +516,7 @@ public partial class Drive {
      land.Quad((a+b)*.5f+normal*.26f+up*(floor*3.35f),delta,up*.42f,normal,12,0);
    }
    // Deep curtain-wall fins and projecting floor bands break up the long elevations.
-   if(length>8 && (h>42||id==1||id==2)){
+   if(length>8 && (h>42||id==1)){
     int bays=Mathf.Clamp(Mathf.RoundToInt(length/(id==0?6:3)),2,48);
     var finAxis=delta.normalized;
     for(int k=1;k<bays;k++){
@@ -613,7 +613,58 @@ public partial class Drive {
   blocks.Lid(top,tri,h,5,seed);
   if(id==1||id==2)Convensia(land,pts,id,h);
  }
+ // Conference wing behind the exhibition sheds. Follow each surveyed footprint edge.
+ void ConferenceWing(DistrictMesh m,Vector3[] pts,float h){
+  var u=Vector3.up;
+  for(int i=0;i<pts.Length;i++){
+   var a=pts[i];var edge=pts[(i+1)%pts.Length]-a;var t=edge.normalized;
+   var n=Vector3.Cross(u,t);var mid=a+edge*.5f;
+   int count=Mathf.Max(1,Mathf.RoundToInt(edge.magnitude/2.08f));
+   void Band(float y,float depth,float ht,int mat){
+    m.Quad(mid+n*depth+u*y,edge,u*ht,n,mat,0);
+   }
+   Band(h*.5f,.24f,h,21);
+   for(int k=0;k<count;k++){
+    var p=a+edge*((k+.5f)/count);
+    m.Quad(p+n*.33f+u*h*.5f,t*.105f,u*h,n,12,0);
+    if(k%4==0)m.Box(p+n*.65f+u*3.4f,V(.56f,6.8f,.56f),1);
+   }
+   for(float y=3.4f;y<h;y+=3.4f)Band(y,.39f,.27f,2);
+   for(int j=0;j<5;j++)Band(h-2.6f+j*.67f,.73f+.15f*j,.65f,20);
+   m.Quad(mid+u*(h+.42f),-edge,n*2.8f,u,12,0);
+   if(i==4||i==2){
+    for(int l=0;l<21;l++){
+     float y=7.4f+l*.47f;
+     if(y>h-3)break;
+     var p=mid+n*1.1f+u*y;
+     m.Quad(p,edge,u*.3f,n,3,0);
+     m.Quad(p-n*.35f-u*.15f,edge,n*.7f,-u,2,0);
+    }
+   }
+   if(i==3||i==2||i==4){
+    var canopy=mid+n*4+u*6.7f;
+    m.Quad(canopy,-edge,n*8,u,12,0);
+    m.Quad(canopy-u*.65f,edge,n*8,-u,1,0);
+    Band(6.38f,8,.72f,12);
+    m.Sign(mid+n*8.12f+u*6.44f,n,9,1.4f,i==2?33:32);
+    if(i==3)m.Sign(mid+n*.69f+u*14,n,35,5,36);
+    for(int k=-2;k<=2;k++){
+     var p=mid+t*k*4.85f+n*.52f;
+     m.Quad(p+u*2.21f,t*4.74f,u*4.42f,n,7,0);
+     for(int d=-2;d<=2;d++)m.Quad(p+t*d*1.14f+u*2.2f+n*.08f,t*.085f,u*4.4f,n,12,0);
+     m.Quad(p+u*4.52f+n*.12f,t*4.77f,u*.1f,n,19,0);
+    }
+   }
+  }
+  m.Box(V(30,h+.78f,165),V(101,1.55f,48),20);
+  for(int j=0;j<50;j++)m.Box(V(-19+2*j,h+1.6f,165),V(.09f,.15f,48),12);
+  for(int j=0;j<6;j++){
+   var c=V(-10+j*15,h+2,165);
+   m.Box(c,V(8,1.1f,29),22);m.Box(c+u*.6f,V(8.3f,.18f,29.3f),12);
+  }
+ }
  void Convensia(DistrictMesh halls,Vector3[] pts,int id,float h){
+  if(id==2){ConferenceWing(halls,pts,h);return;}
   // Repeated vaulted exhibition halls, standing seams, recessed glazed entry,
   // cantilevered canopy and twin rows of columns under the eaves.
   int count=id==1?5:3;
@@ -718,7 +769,8 @@ public partial class Drive {
   halls.Quad(fascia,end-start,Vector3.up*1.36f,outward,12,0);
   halls.Quad(fascia+Vector3.up*.68f-outward*3.6f,start-end,outward*7.2f,Vector3.up,12,0);
   halls.Quad(fascia-Vector3.up*.68f-outward*3.6f,end-start,outward*7.2f,Vector3.down,1,0);
-  halls.Sign((start+end)*.5f+outward*.35f+Vector3.up*15,outward,32,8,6);
+  halls.Sign((start+end)*.5f+outward*.35f+Vector3.up*15,outward,32,5,36);
+  for(int k=0;k<4;k++)halls.Sign(Vector3.Lerp(start,end,(k+.5f)/4)+outward*7+Vector3.up*8.1f,outward,9,1.55f,37+k);
   for(int i=0;i<=14;i++){
    var p=Vector3.Lerp(start,end,i/14f);
    var pier=p+outward*6.55f;
@@ -750,7 +802,11 @@ public partial class Drive {
   }
   var ground=new DistrictMesh();
   for(int x=-2080;x<1600;x+=20)for(int z=-3400;z<2160;z+=20)
-   ground.Quad(V(x+10,-.155f,z+10),Vector3.right*20,Vector3.forward*20,Vector3.up,0,99);
+  {
+   int step=x>=180&&x<360&&z>=380&&z<1040?5:20;
+   for(int i=0;i<20;i+=step)for(int j=0;j<20;j+=step)
+    ground.Quad(V(x+i+step*.5f,-.155f,z+j+step*.5f),Vector3.right*step,Vector3.forward*step,Vector3.up,0,99);
+  }
   ground.Install(transform,new Material(paving){renderQueue=1900},0);
   // Songdo.txt is compact, little-endian local geometry after four licence lines.
   var text=Resources.Load<TextAsset>("Songdo").text;
@@ -784,7 +840,9 @@ public partial class Drive {
      }
     }else{
      int[] tri=new int[r.ReadUInt16()];for(int j=0;j<tri.Length;j++)tri[j]=r.ReadUInt16();
-     if(kind=='l')signals.AddRange(pts);
+     if(kind=='x')Crossing(pts,h,type,tile.land);
+     else if(kind=='j')Bridge(pts,h,type,tile.land);
+     else if(kind=='l')signals.AddRange(pts);
      else if(kind=='s')busStops.AddRange(pts);
      else if(kind=='b'){
       Building(tile,pts,tri,box,h,type);
@@ -921,10 +979,6 @@ public partial class Drive {
      for(float u=offsetMark+1.8f;u<len-offsetMark;u+=8)
       Stripe(u,(j*2f/lanes-1)*rad,.135f,3.27f);
     }
-    if(len>67&&span.code>=32){
-     for(float x=-rad+.6f;x<rad-.3f;x+=1.01f)Stripe(9,x,.48f,3.62f);
-     Stripe(12.1f,divided?0:-rad*.5f,divided?2*rad-.57f:rad-.57f,.31f);
-    }
    }
    for(float along=17;along<len-9;along+=34){
     float side=divided?1:((int)(along/34)%2==0?1:-1);
@@ -1038,13 +1092,10 @@ public partial class Drive {
       steel.Quad(other,side*1.65f,up*.57f,-travel,14,Mathf.Abs(travel.x)>Mathf.Abs(travel.z)?1:0);
       steel.Quad(other+up*.29f-travel*.11f,side*1.69f,travel*.37f,up,2,0);
       steel.Quad((other+lamp)*.5f+up*.38f,side*(approach.radius*.55f+2),up*.15f,-travel,2,0);
-      for(int stripe=-3;stripe<=3;stripe++)
-       steel.Quad(centre-travel*6+side*(approach.radius*(.5f+stripe*.135f))+up*.061f,side*(approach.radius*.074f),travel*3.5f,up,9,0);
      }
      steel.Quad(lamp+travel*.08f,-side*1.65f,up*.57f,travel,2,0);
      steel.Quad(lamp,side*1.65f,up*.57f,-travel,14,Mathf.Abs(travel.x)>Mathf.Abs(travel.z)?1:0);
      steel.Quad(lamp+up*.29f-travel*.11f,side*1.69f,travel*.37f,up,2,0);
-     steel.Quad(centre-travel*9+side*(approach.radius*.5f)+up*.055f,side*approach.radius,travel*.46f,up,9,0);
     }
    }
   }
@@ -1054,7 +1105,7 @@ public partial class Drive {
    for(int e=0;e<ring.Length;e++){
     var a=ring[e];var b=ring[(e+1)%ring.Length];
     var edge=b-a;float length=edge.magnitude;
-    if(length<.32f||Driveable((a+b)*.5f,0))continue;
+    if(length<.32f||decks.Exists(d=>d.Intersects(new Bounds((a+b)*.5f,new Vector3(Mathf.Abs(edge.x),1,Mathf.Abs(edge.z)))))||Driveable((a+b)*.5f,0))continue;
     var dir=edge.normalized;
     var bank=Vector3.Cross(Vector3.up,dir);
     var up=Vector3.up;
@@ -1111,9 +1162,34 @@ public partial class Drive {
    }
   }
   ParkingRow(-12,0,4,4.8f);
-  foreach(float z in new[]{-13.4f,21.9f}){
-   ParkingRow(-31,z,23,2.77f);
-   ParkingRow(67,z,10,2.77f);
+  // Stalls face the perimeter aisles. Leave the display exit and cross aisles clear.
+  foreach(float x in new[]{-38,-29,-23,-10,11,25,31,41,57,69,75,87,93,103}){
+   int facing=x==-38||x==-23||x==11||x==31||x==57||x==75||x==93?1:-1;
+   for(int k=0;k<17;k++){
+    float z=-19.5f+k*2.65f;
+    if(Mathf.Abs(x)<16&&z>-6)continue;
+    bool ev=x==-38&&k<6;
+    var c=V(x,.049f,z);
+    if(ev){
+     plaza.Quad(c,Vector3.right*5.23f,Vector3.forward*2.61f,Vector3.up,5,0);
+     var plug=c+V(-2.5f,.69f,0);
+     plaza.Box(plug,V(.39f,1.42f,.55f),12);
+     plaza.Box(plug+V(.21f,.24f,0),V(.045f,.39f,.39f),7);
+     plaza.Box(plug+V(.21f,.49f,0),V(.046f,.052f,.41f),19);
+     if(k==2)plaza.Sign(plug+Vector3.up*1.1f,Vector3.right,2,.55f,35);
+    }
+    for(int j=-1;j<=1;j+=2){
+     if(j==1||k==0)plaza.Quad(c+V(0,.006f,j*1.325f),Vector3.right*5.25f,Vector3.forward*.103f,Vector3.up,9,0);
+     var block=c+V(-1.86f*facing,.034f,.75f*j);
+     plaza.Box(block,V(.17f,.14f,.57f),2);
+     plaza.Box(block+V(0,.072f,0),V(.18f,.012f,.33f),10);
+    }
+   }
+  }
+  for(int j=0;j<8;j++){
+   var c=V(9+10*j,.018f,77);
+   plaza.Quad(c,Vector3.right*10,Vector3.forward*52,Vector3.up,0,0);
+   plaza.Quad(c+V(0,.009f,0),Vector3.right*.36f,Vector3.forward*52,Vector3.up,1,0);
   }
   // Parking signage and illuminated planted islands flank both exits.
   foreach(float x in new[]{-44.9f,49.5f,109.2f}){
@@ -1282,20 +1358,6 @@ public partial class Drive {
    }
    m.Quad(p+V(0,.063f,6),V(.13f,0,-.075f),V(3,0,5),Vector3.up,6,0);
    m.Quad(p+V(-2.5f,.063f,6),V(.13f,0,-.075f),V(3,0,5),Vector3.up,6,0);
-  }
-  // Hanok footbridge along the mapped 2.5 m path. Preserve walkable deck elevation.
-  {
-   var deck=Tile(V(133,0,918)).land;
-   for(int i=0;i<22;i++){
-    var p=V(107.25f+2.5f*i,0,919-(i+.5f)/22);
-    deck.Box(p,V(2.502f,.24f,3.84f),15);
-    foreach(int side in new[]{-1,1}){
-     var post=p+V(0,0,side*1.82f);
-     deck.Box(post+V(0,.63f,0),V(.108f,1.28f,.108f),2);
-     deck.Box(post+V(0,1.29f,0),V(.14f,.09f,.14f),19);
-     for(int r=0;r<4;r++)deck.Box(post+V(0,.37f+.28f*r,0),V(2.51f,r==3?.09f:.033f,.08f),r==3?3:12);
-    }
-   }
   }
   // Red-roofed water taxi, white tapered hull, dark wraparound glazing.
   {

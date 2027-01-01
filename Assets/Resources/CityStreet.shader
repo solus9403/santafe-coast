@@ -73,7 +73,7 @@ Shader "City/Street" {
   float spill=tex2D(_SongdoMap,(p.xz+float2(1600,3000))/float2(2560,4800)).g;
   c+=base*half3(.93,.61,.335)*_Darkness*spill;
   if(kind>7.5&&kind<8.5){
-   float2 atlas=float2(.005+.99*i.info.x,(i.info.w+.017+.966*i.info.y)*.03125);
+   float2 atlas=float2(.005+.99*i.info.x,(i.info.w+.017+.966*i.info.y)*.015625);
    c=tex2D(_Signs,atlas).rgb*(.94+.1*sun-.11*_Darkness);
   }
   if(kind>13.5 && kind<14.5){

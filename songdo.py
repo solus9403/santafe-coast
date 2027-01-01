@@ -97,7 +97,7 @@ for w in data.iter("way"):
             if line.length < (1 if road else 8): continue
             if road:
                 roads.append((line.simplify(.32).segmentize(220),width,style))
-            elif line.distance(Polygon([(-12,220),(180,300),(600,1350),(-170,1450)])) < 85:
+            elif not t.get("bridge") and t.get("footway")!="crossing" and line.distance(Polygon([(-12,220),(180,300),(600,1350),(-170,1450)])) < 85:
                 emit("f",line.simplify(.8).coords, 25)
     if len(pts)<4 or pts[0]!=pts[-1]: continue
     poly = Polygon(pts).buffer(0)
@@ -161,6 +161,49 @@ if signals:
     out.extend(np.rint(np.asarray(signals)*10).astype("<i2").tobytes())
     pack("H",0)
     counts["signals"]=len(signals)
+# Road crossings and decks use the same local axes as the runtime. Store
+# open lines with zero roof indices, also readable by the JS map decoder.
+def feature(kind, points, width, style=0):
+    pack("cHHB",kind.encode(),len(points),round(width*10),style)
+    out.extend(np.rint(np.asarray(points)*10).astype("<i2").tobytes())
+    pack("H",0)
+    counts[kind]+=1
+
+from shapely import STRtree
+traffic=[(l,w,s) for l,w,s in roads if main.intersects(l)]
+roadIndex=STRtree([l for l,_,_ in traffic])
+def crossing(pt):
+    i=roadIndex.nearest(pt)
+    line,width,style=traffic[i]
+    if pt.distance(line)>1.65 or not bounds.contains(pt):return
+    u=line.project(pt)
+    mid=line.interpolate(u)
+    if any(mid.distance(prior)<4 for prior in marked):return
+    a=line.interpolate(max(0,u-2));b=line.interpolate(min(line.length,u+2))
+    v=np.array([b.x-a.x,b.y-a.y]);v=v/max(.001,np.linalg.norm(v))
+    origin=np.array([mid.x,mid.y])
+    marked.append(mid)
+    feature("x",[origin-v,origin+v],width,style)
+marked=[]
+for node in data.iter("node"):
+    t=tags(node)
+    if t.get("highway")=="crossing" and t.get("crossing") not in ("no","unmarked","informal"):
+        crossing(Point(nodes[node.get("id")]))
+for w in data.iter("way"):
+    t=tags(w);i=w.get("id");hw=t.get("highway")
+    if hw and t.get("bridge") not in (None,"no") and hw in {*widths,"footway","pedestrian","steps"}:
+        for part in parts(LineString(ways[i]).intersection(bounds),"LineString"):
+            if part.length<1:continue
+            road=hw in widths
+            wide=max(widths[hw],min(20,number(t.get("lanes"))*3.25)) if road else 3.6
+            # Elevated pedestrian links over motor streets leave clearance below.
+            high=not road and part.centroid.y<0
+            feature("j",part.coords,wide,1 if road else 2 if high else 3 if i in ("1035975692","1037060064") else 0)
+    if t.get("footway")=="crossing" and t.get("crossing") not in ("no","unmarked","informal"):
+        walk=LineString(ways[i])
+        for idx in roadIndex.query(walk):
+            for pt in parts(walk.intersection(traffic[idx][0]),"Point"):crossing(pt)
+
 text = ("Songdo street and footprint data © OpenStreetMap contributors, ODbL 1.0\n"
         "https://www.openstreetmap.org/copyright\n"
         "https://opendatacommons.org/licenses/odbl/1-0/\n"

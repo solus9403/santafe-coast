@@ -11,7 +11,15 @@ public partial class Drive {
   float x=Mathf.Clamp(p.x*.025f+40,0,79.999f),z=Mathf.Clamp(p.z*.025f+75,0,119.999f);
   int i=(int)x+81*(int)z;
   x-=(int)x;z-=(int)z;
-  return Mathf.Lerp(Mathf.Lerp(levels[i],levels[i+1],x),Mathf.Lerp(levels[i+81],levels[i+82],x),z);
+  float hill=0;
+  if(p.x>185&&p.x<350&&p.z>380&&p.z<1040){
+   float Rise(float cx,float cz,float rx,float rz){
+    float u=(p.x-cx)/rx,v=(p.z-cz)/rz;
+    float m=Mathf.Max(0,1-u*u-v*v);return m*m;
+   }
+   hill=.85f*Rise(299,445,44,60)+1.24f*Rise(243,608,55,81)+1.45f*Rise(255,926,60,95);
+  }
+  return hill+Mathf.Lerp(Mathf.Lerp(levels[i],levels[i+1],x),Mathf.Lerp(levels[i+81],levels[i+82],x),z);
  }
  struct PavingStrip {
   public Vector3 start,along,across;
@@ -29,10 +37,68 @@ public partial class Drive {
    foreach(var strip in nearby)rise=Mathf.Max(rise,strip.Rise(p,pad));
   return Elevation(p)+.025f+rise;
  }
+ readonly List<Vector3> lowered=new();
+ readonly List<Bounds> decks=new();
+ float Kerb(Vector3 p){
+  float d=36;
+  foreach(var q in lowered)d=Mathf.Min(d,(q-p).sqrMagnitude);
+  return Mathf.Lerp(.009f,.17f,Mathf.InverseLerp(2.9f,6,Mathf.Sqrt(d)));
+ }
+ void Crossing(Vector3[] pts,float width,int code,DistrictMesh mesh){
+  var p=(pts[0]+pts[1])*.5f;
+  var f=(pts[1]-pts[0]).normalized;var r=Vector3.Cross(Vector3.up,f);
+  if(f.sqrMagnitude<.5f)return;
+  float radius=width*.5f;
+  for(int i=-1;i<=1;i+=2)lowered.Add(p+r*i*(radius+1.45f));
+  p.y=.063f;
+  int n=Mathf.Max(3,Mathf.RoundToInt(width));
+  for(int i=0;i<n;i++)mesh.Quad(p+r*((i+.5f)*width/n-radius),r*.47f,f*3.8f,Vector3.up,9,0);
+  bool divided=code%4==1;
+  for(int i=1;i>=(divided?1:-1);i-=2)
+   mesh.Quad(p-f*i*4.4f+r*(divided?0:i*radius*.5f),r*((divided?width:radius)-.4f),f*.32f,Vector3.up,9,0);
+ }
+ void Bridge(Vector3[] pts,float width,int kind,DistrictMesh mesh){
+  bool motor=kind==1;
+  float length=0,done=0;
+  for(int i=1;i<pts.Length;i++)length+=Vector3.Distance(pts[i-1],pts[i]);
+  var up=Vector3.up;
+  float Height(float u){
+   float s=Mathf.Sin(Mathf.PI*u/length);
+   return kind==2?5.6f:.036f+s*s*Mathf.Min(length*.029f,kind==0?1.52f:.96f);
+  }
+  for(int i=1;i<pts.Length;i++){
+   var delta=pts[i]-pts[i-1];var f=delta.normalized;var r=Vector3.Cross(up,f);
+   int n=Mathf.CeilToInt(delta.magnitude/1.85f);
+   for(int k=0;k<n;k++){
+    float step=delta.magnitude/n;
+    var a=pts[i-1]+f*(step*k);var b=a+f*step;
+    float ha=Height(done),hb=Height(done+step);done+=step;
+    var box=new Bounds(a,Vector3.zero);box.Encapsulate(b);box.Expand(width+1);
+    decks.Add(box);
+    if(kind!=2)IndexArea(pavingIndex,new PavingStrip{start=a,along=f,across=r,width=width*.5f,length=step,h0=ha,h1=hb},box);
+    var p=(a+b)*.5f+up*(.025f+(ha+hb)*.5f);var run=b-a+up*(hb-ha);
+    mesh.Quad(p,r*width,run,up,motor?2:15,0);
+    mesh.Quad(p-up*.38f,-r*width,run,-up,1,0);
+    if(motor&&k%2==0)mesh.Quad(p+up*.009f,r*.15f,run,up,9,0);
+    for(int j=-1;j<=1;j+=2){
+     var edge=p+r*j*(width*.5f-.07f);
+     mesh.Quad(edge-up*.16f,-j*run,up*.45f,r*j,1,0);
+     mesh.Box(edge-run*.5f+up*.55f,V(.11f,1.13f,.11f),2);
+     for(int l=0;l<4;l++){
+      var c=edge+up*(.245f+.28f*l);
+      mesh.Quad(c,run,up*.068f,-r,l==3?3:12,0);
+      mesh.Quad(c,-run,up*.068f,r,l==3?3:12,0);
+      mesh.Quad(c+up*.035f,r*.094f,run,up,12,0);
+     }
+     if(k%9==4)mesh.Box(edge-r*j*.38f-up*((ha+1)*.5f),V(.66f,ha+1,.66f),1);
+    }
+   }
+  }
+ }
  void Pavement(StreetSegment road,DistrictMesh mesh,int side){
   var f=road.forward;var outDir=Vector3.Cross(Vector3.up,f)*side;var up=Vector3.up;
   float width=road.code>=32?3.6f:2.4f;
-  float inset=road.length>55?11:4;
+  float inset=1.2f;
   float len=road.length-2*inset;
   if(len<6)return;
   var origin=road.a+f*inset+outDir*(road.radius+width*.5f);
@@ -47,7 +113,7 @@ public partial class Drive {
    bool next=Clear(i+1);
    if(here){
     var a=origin+f*(step*i);var b=a+f*step;
-    float ha=prev?.15f:.009f,hb=next?.15f:.009f;
+    float ha=prev?Kerb(a):.009f,hb=next?Kerb(b):.009f;
     var strip=new PavingStrip{start=a,along=f,across=outDir,width=width*.5f,length=step,h0=ha,h1=hb};
     var bounds=new Bounds(a,Vector3.zero);bounds.Encapsulate(b);bounds.Expand(width+1);
     IndexArea(pavingIndex,strip,bounds);
