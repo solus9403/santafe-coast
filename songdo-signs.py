@@ -30,6 +30,9 @@ rows += [
     ("254051","SONGDO CONVENSIA",""), ("31404a","1","HALL"),
     ("31404a","2","HALL"), ("31404a","3","HALL"), ("31404a","4","HALL"),
     ("153951","P   지하주차장","B1   PARKING"), ("30353a","출구","EXIT")]
+rows += [("293946",f"B1    {i:02d}","ELEVATOR") for i in range(1,14)]
+rows += [("213343","←  출구   EXIT  →",""),("d37320","A · B",""),("7f4b93","C · D",""),("1476ae","E – H",""),("63892b","J – O","")]
+rows += [("568025","EV",""),("1265a0","장애인",""),("b08117","경차","")]
 atlas=Image.new("RGB",(256,4096))
 draw=ImageDraw.Draw(atlas)
 font=sys.argv[1]

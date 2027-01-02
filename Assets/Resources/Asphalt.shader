@@ -24,6 +24,7 @@ void finishCoast(Input i, SurfaceOutputStandard o,inout fixed4 col){
  col.rgb=CoastGrade(col.rgb+CoastScatter(i.worldPos-_WorldSpaceCameraPos));
 }
 void surf(Input i,inout SurfaceOutputStandard o){
+ if(_City>.5 && abs(i.worldPos.x-224)<4.5 && i.worldPos.z> -62 && i.worldPos.z< -32)discard;
  float2 uv=i.uv_MainTex;
  float3 base=tex2D(_MainTex,uv).rgb;
  float3 fine=tex2D(_MainTex,uv*3.0+.27).rgb;

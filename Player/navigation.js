@@ -73,6 +73,6 @@ const mapView=(()=>{
   if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){enabled=!enabled;render()}
  });
  if(!/[?&](coast=1|test=sea)/.test(location.search))
-  fetch('songdo.txt?v=145').then(r=>r.text()).then(prepare).catch(()=>{view.hidden=true});
+  fetch('songdo.txt?v=146').then(r=>r.text()).then(prepare).catch(()=>{view.hidden=true});
  return {locate(p){pose=p;render()},show(b){active=b;render()}};
 })();

@@ -24,6 +24,29 @@ Shader "City/Street" {
   float2 uv=p.xz+p.y*.47;
   float kind=i.info.z;
   half3 n=i.norm;
+  if(kind>39.5){
+   // B1 epoxy floor and close-spaced fluorescent fixtures, independent of daylight.
+   half3 paint=half3(.56,.57,.58);
+   float2 d=abs(frac((p.xz+float2(1,2))/9)-.5);
+   half light=.78+.26*saturate(1.3-2.25*dot(d,d));
+   if(kind<40.5){
+    float2 grid=abs(frac(p.xz/5.4)-.5);
+    float joint=smoothstep(.496,.5,max(grid.x,grid.y));
+    paint=half3(.61,.61,.59)*(.94+.11*tex2D(_MainTex,uv*.22).r-.16*joint);
+    paint+=.13*pow(saturate(1-3*d.x),6)*saturate(1-1.6*d.y);
+   }else if(kind<41.5)paint=half3(.34,.36,.37);
+   else if(kind<42.5)return half4(1,1,.97,1);
+   else if(kind<43.5)paint=half3(.85,.85,.81);
+   else if(kind<44.5)paint=half3(.96,.45,.08);
+   else if(kind<45.5)paint=half3(.53,.29,.65);
+   else if(kind<46.5)paint=half3(.08,.44,.71);
+   else if(kind<47.5)paint=half3(.57,.72,.12);
+   else if(kind<48.5)paint=half3(.1,.13,.14);
+   else if(kind<49.5)paint=half3(1,.73,.12);
+   else if(kind<50.5)paint=half3(.99,.99,.97);
+   else paint=half3(.76,.77,.75);
+   return half4(paint*light*(.84+.16*abs(n.y)+.07*n.x),1);
+  }
   float sun=saturate(dot(n,_CoastSun));
   half3 grain=tex2D(_MainTex,uv*.51).rgb;
   half3 base=half3(.54,.535,.51)*(.68+.67*grain);

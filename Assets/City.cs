@@ -61,7 +61,7 @@ public partial class Drive {
    ((p.x>=-43+pad&&p.x<=45-pad)||(p.x>=55+pad&&p.x<=107-pad));
  }
  bool Driveable(Vector3 p,float pad){
-  if(InApron(p,pad))return true;
+  if(InApron(p,pad)||PortalClearance(p))return true;
   if(streets.TryGetValue(Cell(p),out var spans))
    foreach(var span in spans)if(span.Contains(p,pad))return !BuildingAt(p,pad);
   return false;
@@ -158,7 +158,7 @@ public partial class Drive {
    for(int i=0;i<positions.Count;i++){
     var p=positions[i];var uv=coords[i];
     if(mat.name=="Songdo skyline"){uv.x=p.y;coords[i]=uv;}
-    positions[i]=p+Vector3.up*Elevation(p);
+    positions[i]=layer==GarageLayer||layer==PortalLayer?p:p+Vector3.up*Elevation(p);
    }
    mesh.SetVertices(positions);mesh.SetNormals(normals);mesh.SetUVs(0,coords);
    if(road){var t=new Vector4[positions.Count];for(int j=0;j<t.Length;j++)t[j]=new Vector4(1,0,0,-1);mesh.tangents=t;}
@@ -615,43 +615,39 @@ public partial class Drive {
  }
  // Conference wing behind the exhibition sheds. Follow each surveyed footprint edge.
  // Paired B1 access points on the north drive, locally recessed into the ground.
- static float RampGrade(float z)=>-Mathf.Min(2.92f,Mathf.Max(0,Mathf.Min(z-92,138-z)*.16f));
  void Garage(DistrictMesh m){
-  var x=Vector3.right;var z=Vector3.forward;var up=Vector3.up;
-  for(int i=92;i<138;i++){
-   float a=RampGrade(i),b=RampGrade(i+1);
-   var p=V(333,.025f+(a+b)*.5f,i+.5f);var run=V(0,b-a,1);
-   m.Quad(p,x*8,run,up,2,0);
-   m.Quad(p+up*.009f,x*.14f,run,up,10,0);
-   for(int j=-1;j<=1;j+=2){
-    var left=p+x*(j*4)-run*.5f;var right=left+run;
-    var top=V(left.x,.78f,left.z);
-    m.Panel(left,right,top+z,top,1);m.Panel(right,left,top,top+z,1);
-    m.Quad(p+x*(j*3.67f)+up*.014f,x*.16f,run,up,9,0);
-    if(i%2==0)m.Box(top+up*.22f,V(.085f,.44f,.085f),12);
+  var u=Vector3.up;var r=Vector3.right;var f=Vector3.forward;
+  foreach(int x in new[]{224,333}){
+   int start=x==333?92:-62;
+   if(x==224){
+    var approach=V(x,Grade(x,start,start)+.022f,start-4);
+    m.Quad(approach,r*9,f*8,u,40,0);
+    m.Quad(approach+u*.009f,r*.14f,f*8,u,49,0);
    }
-  }
-  foreach(int j in new[]{-1,1}){
-   m.Box(V(333+4*j,.83f,115),V(.3f,.18f,46),1);
-   m.Box(V(333+4*j,1.09f,115),V(.103f,.094f,46),12);
-   var end=V(333,0,115+10*j);
-   m.Sign(end+up*2.29f+z*j*.24f,z*j,7.72f,1.41f,j<0?41:42);
-   m.Box(end+up*2.26f,V(8.35f,1.59f,.4f),2);
-   for(int l=-1;l<=1;l+=2){
-    m.Box(end+x*l*3.85f-up*.13f,V(.32f,4.21f,.36f),12);
-    m.Box(end+x*l*3.85f+up*.77f,V(.34f,.23f,.38f),10);
+   for(int k=0;k<30;k++){
+    float a=Grade(x,start,start+k),b=Grade(x,start,start+k+1);
+    var c=V(x,(a+b)*.5f,start+k+.5f);var run=V(0,b-a,1);
+    m.Quad(c,r*9,run,u,40,0);
+    m.Quad(c+u*.012f,r*.155f,run,u,49,0);
+    for(int j=-1;j<=1;j+=2){
+     var left=c+r*j*4.5f-run*.5f;var right=left+run;
+     float height=Mathf.Min(1,k*.19f)+Grade(x,start,start);
+     var top=V(left.x,height,left.z);
+     m.Panel(left,right,top+f,top,43);m.Panel(right,left,top,top+f,43);
+     m.Quad(c+r*(j*4.24f)+u*.012f,r*.13f,run,u,50,0);
+     m.Quad(c+r*j*4.48f+u*.61f,run*j,u*.28f,-r*j,49,0);
+     if(k<14)m.Box(top,V(.22f,.16f,1.02f),41);
+    }
+    if(k>=13){
+     m.Quad(c+u*3.8f,-r*9,run,-u,41,0);
+     if(k%3==1)m.Quad(c+u*3.69f,-r*5,run*.2f,-u,42,0);
+    }
    }
-  }
-  m.Box(V(333,1.56f,115),V(8.2f,.17f,20),12);
-  for(int i=106;i<126;i+=3)m.Box(V(333,1.44f,i),V(6.4f,.09f,.18f),19);
-  // East service entrance set into the exhibition hall frontage.
-  var portal=V(224,0,-49.7f);
-  m.Box(portal+up*2.24f,V(10,4.5f,6),2);
-  m.Box(portal+up*4.62f,V(10.7f,.42f,7),12);
-  m.Sign(portal+up*4-z*3.17f,-z,8,1.18f,41);
-  for(int j=-1;j<=1;j+=2){
-   m.Box(portal+x*j*4.83f+up*2,V(.51f,4.2f,7),1);
-   for(int i=0;i<5;i++)m.Box(portal+x*j*4.83f+up*(.35f+i*.46f)-z*3.54f,V(.53f,.2f,.12f),10);
+   var end=V(x,Grade(x,start,start+13),start+13);
+   m.Box(end+u*4.12f,V(9.6f,1.16f,.45f),48);
+   m.Sign(end+u*4.12f-f*.24f,-f,6.7f,1.11f,41);
+   m.Sign(end+u*3.03f+f*.24f,f,3.5f,.68f,42);
+   for(int j=-1;j<=1;j+=2)m.Box(end+r*j*4.49f+u*2,V(.3f,4.2f,.35f),41);
   }
  }
  void SignalHead(DistrictMesh m,Vector3 p,Vector3 travel){
@@ -880,16 +876,19 @@ public partial class Drive {
    if(!tiles.TryGetValue(k,out var t))tiles[k]=t=new CityTile();
    return t;
   }
-  Garage(Tile(V(333,0,115)).land);
+  var portals=new DistrictMesh();Garage(portals);portals.Install(transform,paving,PortalLayer);
+  Basement(paving);
   var ground=new DistrictMesh();
   for(int x=-2080;x<1600;x+=20)for(int z=-3400;z<2160;z+=20)
   {
-   if(x==320&&z>=80&&z<140){
+   if((x==320&&z>=80&&z<140)||((x==200||x==220)&&z>=-80&&z< -20)){
+    float centre=x==320?333:224;int start=x==320?92:-62;
     for(int j=z;j<z+20;j++){
-     if(j<92||j>=138)ground.Quad(V(330,-.155f,j+.5f),Vector3.right*20,Vector3.forward,Vector3.up,0,99);
+     if(j<start||j>=start+30)ground.Quad(V(x+10,-.155f,j+.5f),Vector3.right*20,Vector3.forward,Vector3.up,0,99);
      else{
-      ground.Quad(V(324.5f,-.155f,j+.5f),Vector3.right*9,Vector3.forward,Vector3.up,0,99);
-      ground.Quad(V(338.5f,-.155f,j+.5f),Vector3.right*3,Vector3.forward,Vector3.up,0,99);
+      float l=Mathf.Max(0,centre-4.5f-x),r=Mathf.Max(0,x+20-centre-4.5f);
+      if(l>0)ground.Quad(V(x+l*.5f,-.155f,j+.5f),Vector3.right*l,Vector3.forward,Vector3.up,0,99);
+      if(r>0)ground.Quad(V(x+20-r*.5f,-.155f,j+.5f),Vector3.right*r,Vector3.forward,Vector3.up,0,99);
      }
     }
     continue;
@@ -898,7 +897,7 @@ public partial class Drive {
    for(int i=0;i<20;i+=step)for(int j=0;j<20;j+=step)
     ground.Quad(V(x+i+step*.5f,-.155f,z+j+step*.5f),Vector3.right*step,Vector3.forward*step,Vector3.up,0,99);
   }
-  ground.Install(transform,new Material(paving){renderQueue=1900},0);
+  ground.Install(transform,new Material(paving){renderQueue=1900},13);
   // Songdo.txt is compact, little-endian local geometry after four licence lines.
   var text=Resources.Load<TextAsset>("Songdo").text;
   int offset=0;
@@ -936,6 +935,7 @@ public partial class Drive {
        }
        roadStart=Clip(roadStart);roadEnd=Clip(roadEnd);
       }
+      if(type==0&&Mathf.Abs(p.x-224)<16&&p.z< -40&&p.z> -65)continue;
       Tile(p).asphalt.Road((roadStart+roadEnd)*.5f,side*h,roadEnd-roadStart);
      }
     }else{
@@ -960,6 +960,7 @@ public partial class Drive {
   }
   foliage.enableInstancing=true;
   void Plant(Vector3 p,bool wild){
+   if(PortalClearance(p))return;
    if(p.z>376&&p.z<1240&&p.x>0&&p.x<380&&(wild||p.x<346)){
     var m=Tile(p).detail;
     for(int j=0;j<5;j++){
@@ -1092,7 +1093,7 @@ public partial class Drive {
      var up=Vector3.up;
      var point=pole+f*3.3f;
      var meshAt=Tile(point).detail;
-     if(Driveable(point,-.35f)||BuildingAt(point,.65f))continue;
+     if(PortalClearance(point+f*3.6f)||Driveable(point,-.35f)||BuildingAt(point,.65f))continue;
      // Short pedestrian guard sections and reflective kerb markers.
      for(int k=0;k<3;k++){
       var foot=point+f*(k*1.8f);
@@ -1251,20 +1252,12 @@ public partial class Drive {
   lot.asphalt.Road(V(1,0,8.8f),Vector3.right*88,Vector3.forward*61.6f);
   lot.asphalt.Road(V(81,0,8.8f),Vector3.right*52,Vector3.forward*61.6f);
   var plaza=lot.detail;
-  void ParkingRow(float x,float z,int count,float width){
-   for(int i=0;i<=count;i++){
-    var p=V(x+width*i,.041f,z);
-    plaza.Quad(p,Vector3.right*.111f,Vector3.forward*6.22f,Vector3.up,9,0);
-    for(int j=-1;j<=1;j+=2)plaza.Quad(p+Vector3.forward*3.11f*j,Vector3.right*.69f,Vector3.forward*.105f,Vector3.up,9,0);
-   }
-  }
-  ParkingRow(-12,0,4,4.8f);
   // Stalls face the perimeter aisles. Leave the display exit and cross aisles clear.
   foreach(float x in new[]{-38,-29,-23,-10,11,25,31,41,57,69,75,87,93,103}){
-   int facing=x==-38||x==-23||x==11||x==31||x==57||x==75||x==93?1:-1;
+   int facing=x==-10||x==-38||x==-23||x==11||x==31||x==57||x==75||x==93?1:-1;
    for(int k=0;k<17;k++){
     float z=-19.5f+k*2.65f;
-    if(Mathf.Abs(x)<16&&z>-6)continue;
+
     bool ev=x==-38&&k<6;
     var c=V(x,.049f,z);
     if(ev){

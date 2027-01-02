@@ -349,7 +349,7 @@ public partial class Drive:MonoBehaviour{
  foreach(var part in groups)if(part.Key!="shell"&&part.Key!="door")
  foreach(var renderer in part.Value.GetComponentsInChildren<Renderer>(true))
  renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
- var distances=new float[32];distances[13]=city?2600:680;distances[14]=city?315:144;distances[12]=95;distances[9]=76;distances[10]=city?165:112;
+ var distances=new float[32];distances[13]=city?1600:680;distances[14]=city?235:144;distances[12]=95;distances[9]=76;distances[10]=city?150:112;
  foreach(var obj in gameObject.scene.GetRootGameObjects()){
  if(obj.name=="Granite")obj.layer=9;
  if(obj.name=="Shoreline"||obj.name=="Bluff"||obj.name=="Breakwater")
@@ -376,6 +376,8 @@ public partial class Drive:MonoBehaviour{
  walker=car.position+V(-3.45f,0,.25f);look=90;pitch=13;Refinish(activeCar,1);freeLook=false;
  if(url.Contains("frontview")){walker=car.position+V(-1.38f,0,5.12f);look=161;pitch=12;}
  if(url.Contains("hallview")){walker=V(395,48,-42);look=308;pitch=18;}
+ if(url.Contains("deckview")){inGarage=true;walker=V(224,Deck,37);look=38;pitch=3;}
+ if(url.Contains("eastb1")){walker=V(224,0,-69);look=0;pitch=5;}
  if(url.Contains("garageview")){walker=V(333,0,80);look=0;pitch=4;}
  if(url.Contains("westview")){walker=V(32,0,267);look=180;pitch=-7;}
  if(url.Contains("lotview")){walker=V(-72,44,6);look=63;pitch=17;}
@@ -544,7 +546,7 @@ public partial class Drive:MonoBehaviour{
    float pad=halfWidth[activeCar]+.08f;
    var extent=car.forward*(halfLength[activeCar]-pad+.12f);
    // Street masks only control decoration. Sample the swept body against buildings.
-   return !BuildingAt(car.position,pad)&&!BuildingAt(car.position-extent,pad)&&!BuildingAt(car.position+extent,pad);
+   if(!GarageClear(car.position,pad)||!GarageClear(car.position-extent,pad)||!GarageClear(car.position+extent,pad))return false;
   }
   for(int i=0;i<FleetSize;i++){
    if(i==activeCar||(cars[i].position-car.position).sqrMagnitude>36)continue;
@@ -552,7 +554,7 @@ public partial class Drive:MonoBehaviour{
   }
   return true;
  }
- bool Safe(Vector3 p){if(city)return !BuildingAt(p,.18f);var dir=p-V(310,0,0);float r=dir.magnitude-Offset(Mathf.Atan2(dir.z,-dir.x));return r>101.85f&&r<113.72f;}
+ bool Safe(Vector3 p){if(city)return GarageClear(p,.18f);var dir=p-V(310,0,0);float r=dir.magnitude-Offset(Mathf.Atan2(dir.z,-dir.x));return r>101.85f&&r<113.72f;}
  void EnterExit(){
  FocusDoor();
  if(moving||Mathf.Abs(v)>.1f||(mode==3&&!Near()))return;
@@ -622,15 +624,16 @@ public partial class Drive:MonoBehaviour{
   for(int i=0;i<FleetSize;i++)next=SlidePast(i,next);
   if(!ClearStep(next))return;
   steps+=Vector3.Distance(next,walker)*6;
+  if(city)UpdateDeck(walker,next);
   walker=next;
   FocusDoor();
  }
  void ResetParking(){
-  mode=3;v=turn=yaw=steps=0;highBeam=false;
+  inGarage=false;mode=3;v=turn=yaw=steps=0;highBeam=false;
   for(int id=0;id<FleetSize;id++){
-   var spot=city?V(bay[id],0,0):V(bay[id%2],0,id<2?0:-9);
+   var spot=city?V(-10,0,-19.5f+(5+2*id)*2.65f):V(bay[id%2],0,id<2?0:-9);
    if(city)spot.y=Surface(spot);
-   cars[id].SetPositionAndRotation(spot,Quaternion.identity);
+   cars[id].SetPositionAndRotation(spot,city?Quaternion.Euler(0,90,0):Quaternion.identity);
    cars[id].gameObject.SetActive(true);
    hinges[id].localRotation=Quaternion.identity;
    rigs[id]["steer"].localRotation=Quaternion.identity;
@@ -641,7 +644,7 @@ public partial class Drive:MonoBehaviour{
    }
   }
   SelectCar(0);
-  walker=V(-2.4f,0,city?11.5f:7.3f);look=180;pitch=city?5:9;
+  walker=city?V(-3.8f,0,.375f):V(-2.4f,0,7.3f);look=city?270:180;pitch=city?5:9;
  }
  IEnumerator Movie(){
  yield return new WaitForSeconds(1);
@@ -702,6 +705,14 @@ public partial class Drive:MonoBehaviour{
  }
  }
  void ApproachForTest(int id=0){
+ if(city){
+  var door=cars[id].TransformPoint(V(-1.325f,0,hinges[id].localPosition.z-.75f));
+  var dz=V(0,0,door.z-walker.z)/100;
+  for(int i=0;i<100;i++)Walk(dz);
+  var dx=V(door.x-walker.x,0,0)/100;
+  for(int i=0;i<100;i++)Walk(dx);
+  return;
+ }
  // Use the same two walking legs as a player starting at the parking entrance.
  var target=cars[id].TransformPoint(V(-1.82f,0,hinges[id].localPosition.z-.75f));
  var across=V(target.x-walker.x,0,0)/80;
@@ -718,6 +729,7 @@ public partial class Drive:MonoBehaviour{
  if(mode!=2){CoastStage("entry-failed");yield break;}
  CoastStage("seated");
  if(!drive)yield break;
+ if(city&&Application.absoluteURL.Contains("route=b1")){yield return GarageTest();yield break;}
  if(city&&Application.absoluteURL.Contains("route=central")){yield return CheckBoulevard();yield break;}
  if(city&&Application.absoluteURL.Contains("route=east")){
   yield return CheckEastExit();
@@ -928,10 +940,11 @@ public partial class Drive:MonoBehaviour{
      v*=Mathf.Exp(-Time.deltaTime*4/count);
     }
    }
-   if(city)FollowGrade(ref next,ref rotation);
+   bool previousDeck=inGarage;
+   if(city){UpdateDeck(before,next);FollowGrade(ref next,ref rotation);}
    car.SetPositionAndRotation(next,rotation);
    if(!Fits()){
-    car.SetPositionAndRotation(before,prior);
+    inGarage=previousDeck;car.SetPositionAndRotation(before,prior);
     v=0;break;
    }
    yaw=nextYaw;
@@ -1071,6 +1084,7 @@ public partial class Drive:MonoBehaviour{
  if(action==13)EnterExit();
  }
  void LateUpdate(){
+ if(city&&ready)GarageCamera();
  if(!web||!ready)return;
  #if UNITY_WEBGL && !UNITY_EDITOR
  SyncScan();

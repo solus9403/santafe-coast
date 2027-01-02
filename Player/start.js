@@ -21,9 +21,11 @@ start.onclick=async()=>{
  await new Promise((ok,fail)=>{let s=document.createElement('script');s.onload=ok;s.onerror=fail;s.src=config.loader;document.body.append(s)});
  delete config.loader;
  let seatedAt=0,report='',prevTick=0,maxGap=0,longestTask=0,misses=0,blurred=false;
+ const intervals=[];
  function sampleDrive(){
   if(!seatedAt||report)return;
   const now=performance.now(),gap=now-prevTick;
+  if(gap>1)intervals.push(gap);
   prevTick=now;maxGap=Math.max(maxGap,gap);
   if(gap>33.5)misses++;
   blurred ||= document.hidden;
@@ -50,7 +52,9 @@ start.onclick=async()=>{
     }
     if(detail.startsWith('drive ')){
      const seconds=(performance.now()-seatedAt)/1000;
-     report=detail+' · '+seconds.toFixed(2)+'s · '+(Number(detail.split(' ')[4])/seconds).toFixed(1)+' FPS · max '+Math.round(maxGap)+'ms · gaps '+misses+' · task '+Math.round(longestTask)+'ms'+(blurred?' · hidden':'');
+     intervals.sort((a,b)=>a-b);
+     const median=intervals[Math.floor(intervals.length/2)];
+     report=detail+' · '+seconds.toFixed(2)+'s · '+(Number(detail.split(' ')[4])/seconds).toFixed(1)+' FPS · RAF '+(median?median.toFixed(2):'-')+'ms · max '+Math.round(maxGap)+'ms · gaps '+misses+' · task '+Math.round(longestTask)+'ms'+(blurred?' · hidden':'');
     }
     document.querySelector('header small').textContent=report?(report+(detail.startsWith('stopped')?' · '+detail:'')):detail;
    }

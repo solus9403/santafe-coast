@@ -32,7 +32,8 @@ public partial class Drive {
  }
  readonly Dictionary<Vector2Int,List<PavingStrip>> pavingIndex=new();
  float Surface(Vector3 p,float pad=.19f){
-  if(p.x>=329&&p.x<=337&&p.z>=92&&p.z<=138)return Elevation(p)+RampGrade(p.z)+.025f;
+  if(Ramp(p,out var x,out var start))return Grade(x,start,p.z);
+  if(inGarage&&Interior(p))return Deck;
   float rise=0;
   if(pavingIndex.TryGetValue(Cell(p),out var nearby))
    foreach(var strip in nearby)rise=Mathf.Max(rise,strip.Rise(p,pad));
@@ -147,6 +148,10 @@ public partial class Drive {
     var run=f*(step+.018f)+up*(hb-ha);
     mesh.Quad(centre,Vector3.Cross(up,f)*width,run,up,0,0);
     mesh.Quad(centre-outDir*(width*.5f-.12f)+up*.005f,Vector3.Cross(up,f)*.24f,run,up,1,0);
+    var gutter=centre-outDir*(width*.5f+.16f)-up*((ha+hb)*.5f-.011f);
+    mesh.Quad(gutter,Vector3.Cross(up,f)*.32f,f*step,up,2,0);
+    mesh.Quad(gutter-outDir*.24f+up*.004f,Vector3.Cross(up,f)*.115f,f*step,up,9,0);
+    if(i%6==3)mesh.Quad(gutter+up*.008f,Vector3.Cross(up,f)*.29f,f*.8f,up,4,0);
     if(road.code>=32){
      mesh.Quad(centre+up*.007f-outDir*.52f,Vector3.Cross(up,f)*.315f,run,up,6,0);
     }
