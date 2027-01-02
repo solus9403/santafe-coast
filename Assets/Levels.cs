@@ -32,6 +32,7 @@ public partial class Drive {
  }
  readonly Dictionary<Vector2Int,List<PavingStrip>> pavingIndex=new();
  float Surface(Vector3 p,float pad=.19f){
+  if(p.x>=329&&p.x<=337&&p.z>=92&&p.z<=138)return Elevation(p)+RampGrade(p.z)+.025f;
   float rise=0;
   if(pavingIndex.TryGetValue(Cell(p),out var nearby))
    foreach(var strip in nearby)rise=Mathf.Max(rise,strip.Rise(p,pad));
@@ -98,9 +99,9 @@ public partial class Drive {
  void Pavement(StreetSegment road,DistrictMesh mesh,int side){
   var f=road.forward;var outDir=Vector3.Cross(Vector3.up,f)*side;var up=Vector3.up;
   float width=road.code>=32?3.6f:2.4f;
-  float inset=1.2f;
+  float inset=0;
   float len=road.length-2*inset;
-  if(len<6)return;
+  if(len<.15f)return;
   var origin=road.a+f*inset+outDir*(road.radius+width*.5f);
   int count=Mathf.CeilToInt(len/3f);float step=len/count;
   bool Clear(int i){
@@ -108,9 +109,34 @@ public partial class Drive {
    var p=origin+f*((i+.5f)*step);
    return !Driveable(p,-.18f)&&!BuildingAt(p,.22f)&&!Driveable(p+outDir*(width*.38f),0);
   }
-  bool prev=false,here=Clear(0);
+  // Join short OSM segments at their shared node, including bends.
+  bool Joined(Vector3 node,Vector3 tangent,bool stitch){
+   if(!streets.TryGetValue(Cell(node),out var list))return false;
+   foreach(var other in list){
+    if(other.code==0)continue;
+    bool first=(other.a-node).sqrMagnitude<.01f;
+    if(!first&&(other.a+other.forward*other.length-node).sqrMagnitude>.01f)continue;
+    var next=first?other.forward:-other.forward;
+    if(Vector3.Dot(next,tangent)<.77f)continue;
+    if(!stitch)return true;
+    var outer=Vector3.Cross(up,next)*(Vector3.Dot(tangent,f)>0?side:-side);
+    float w=other.code>=32?3.6f:2.4f;
+    var a=node+outDir*road.radius;var b=node+outer*other.radius;
+    var c=b+outer*w;var d=a+outDir*width;
+    if((a-b).sqrMagnitude>.00001f){
+     var shift=up*(.025f+Mathf.Min(Kerb((a+d)*.5f),Kerb((b+c)*.5f)));
+     mesh.Panel(a+shift,b+shift,c+shift,d+shift,0);
+     mesh.Panel(d+shift,c+shift,b+shift,a+shift,0);
+     mesh.Panel(a-up*.16f,b-up*.16f,b+shift,a+shift,1);
+     mesh.Panel(b-up*.16f,a-up*.16f,a+shift,b+shift,1);
+    }
+    return true;
+   }
+   return false;
+  }
+  bool prev=Joined(road.a,-f,true),here=Clear(0);
   for(int i=0;i<count;i++){
-   bool next=Clear(i+1);
+   bool next=i==count-1?Joined(road.a+f*len,f,false):Clear(i+1);
    if(here){
     var a=origin+f*(step*i);var b=a+f*step;
     float ha=prev?Kerb(a):.009f,hb=next?Kerb(b):.009f;
@@ -118,7 +144,7 @@ public partial class Drive {
     var bounds=new Bounds(a,Vector3.zero);bounds.Encapsulate(b);bounds.Expand(width+1);
     IndexArea(pavingIndex,strip,bounds);
     var centre=(a+b)*.5f+up*(.025f+(ha+hb)*.5f);
-    var run=f*step+up*(hb-ha);
+    var run=f*(step+.018f)+up*(hb-ha);
     mesh.Quad(centre,Vector3.Cross(up,f)*width,run,up,0,0);
     mesh.Quad(centre-outDir*(width*.5f-.12f)+up*.005f,Vector3.Cross(up,f)*.24f,run,up,1,0);
     if(road.code>=32){

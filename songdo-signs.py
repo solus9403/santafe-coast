@@ -28,7 +28,8 @@ rows += [
     ("243743", "남문", "SOUTH GATE"), ("243743","서문","WEST GATE"),
     ("243743","북문","NORTH GATE"), ("136153","전기차 충전","EV CHARGING"),
     ("254051","SONGDO CONVENSIA",""), ("31404a","1","HALL"),
-    ("31404a","2","HALL"), ("31404a","3","HALL"), ("31404a","4","HALL")]
+    ("31404a","2","HALL"), ("31404a","3","HALL"), ("31404a","4","HALL"),
+    ("153951","P   지하주차장","B1   PARKING"), ("30353a","출구","EXIT")]
 atlas=Image.new("RGB",(256,4096))
 draw=ImageDraw.Draw(atlas)
 font=sys.argv[1]

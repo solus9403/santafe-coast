@@ -170,15 +170,26 @@ def feature(kind, points, width, style=0):
     counts[kind]+=1
 
 from shapely import STRtree
-traffic=[(l,w,s) for l,w,s in roads if main.intersects(l)]
+# Require a shared carriageway node. Intersecting paths may be grade-separated.
+roadNodes=set()
+walkNodes=set()
+for way in data.iter("way"):
+    t=tags(way)
+    if t.get("tunnel")=="yes" or t.get("bridge")=="yes":continue
+    refs=[q.get("ref") for q in way.findall("nd")]
+    if t.get("highway") in ("primary","secondary","tertiary","trunk","residential"):
+        roadNodes.update(refs)
+    if t.get("footway")=="crossing" and t.get("crossing") not in ("no","unmarked","informal"):
+        walkNodes.update(refs)
+traffic=[(l,w,s) for l,w,s in roads if s and main.intersects(l)]
 roadIndex=STRtree([l for l,_,_ in traffic])
 def crossing(pt):
     i=roadIndex.nearest(pt)
     line,width,style=traffic[i]
-    if pt.distance(line)>1.65 or not bounds.contains(pt):return
+    if pt.distance(line)>.45 or not bounds.contains(pt):return
     u=line.project(pt)
     mid=line.interpolate(u)
-    if any(mid.distance(prior)<4 for prior in marked):return
+    if any(mid.distance(prior)<6 for prior in marked):return
     a=line.interpolate(max(0,u-2));b=line.interpolate(min(line.length,u+2))
     v=np.array([b.x-a.x,b.y-a.y]);v=v/max(.001,np.linalg.norm(v))
     origin=np.array([mid.x,mid.y])
@@ -187,7 +198,8 @@ def crossing(pt):
 marked=[]
 for node in data.iter("node"):
     t=tags(node)
-    if t.get("highway")=="crossing" and t.get("crossing") not in ("no","unmarked","informal"):
+    if node.get("id") not in roadNodes or t.get("crossing:markings")=="no":continue
+    if (node.get("id") in walkNodes or t.get("highway")=="crossing") and t.get("crossing") not in ("no","unmarked","informal"):
         crossing(Point(nodes[node.get("id")]))
 for w in data.iter("way"):
     t=tags(w);i=w.get("id");hw=t.get("highway")
@@ -199,10 +211,6 @@ for w in data.iter("way"):
             # Elevated pedestrian links over motor streets leave clearance below.
             high=not road and part.centroid.y<0
             feature("j",part.coords,wide,1 if road else 2 if high else 3 if i in ("1035975692","1037060064") else 0)
-    if t.get("footway")=="crossing" and t.get("crossing") not in ("no","unmarked","informal"):
-        walk=LineString(ways[i])
-        for idx in roadIndex.query(walk):
-            for pt in parts(walk.intersection(traffic[idx][0]),"Point"):crossing(pt)
 
 text = ("Songdo street and footprint data © OpenStreetMap contributors, ODbL 1.0\n"
         "https://www.openstreetmap.org/copyright\n"

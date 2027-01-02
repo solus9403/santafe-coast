@@ -80,14 +80,21 @@ Shader "City/Street" {
    float phase=fmod(_Time.y+20*i.info.w,40);
    float lens=floor(i.info.x*4);
    float lit=1-step(.5,abs(lens-(phase<16?3:(phase<19?1:0))));
-   float2 pt=float2(frac(i.info.x*4),i.info.y*.74+.13)-.5;
+   float2 pt=float2(frac(i.info.x*4),(i.info.y-.5)*1.38+.5)-.5;
    half3 bulb=lens<.5?half3(1,.038,.009):(lens<1.5?half3(1,.53,.008):half3(.01,1,.37));
+   float radius=length(pt);
+   float mask=1-smoothstep(.337,.355,radius);
    if(lens==2){
     lit=step(10,phase)*(1-step(16,phase));
     float arrow=min(max(abs(pt.y)-.056,abs(pt.x)-.24),max(abs(abs(pt.y)-(pt.x+.23))-.064,pt.x+.045));
-    pt=float2(smoothstep(-.025,.025,arrow),0);
+    mask*=1-smoothstep(-.018,.018,arrow);
    }
-   c=half3(.027,.031,.035)+bulb*(.068+lit*1.42)*(1-smoothstep(.29,.355,length(pt)));
+   float rim=smoothstep(.354,.374,radius)*(1-smoothstep(.39,.414,radius));
+   float dots=1-smoothstep(.24,.48,length(frac(pt*17)-.5));
+   dots=lerp(dots,.6,saturate(fwidth(pt.x)*22));
+   float glint=1-smoothstep(.04,.23,length(pt-float2(-.09,.18)));
+   c=half3(.023,.028,.032)+rim*(.1+.09*pt.y)+glint*.13;
+   c+=bulb*(mask*(.041+lit*(.8+1.2*dots))+.105*lit*exp(-9*radius*radius));
   }else if(kind>14.5 && kind<15.5){
    float planks=frac((p.x+p.z*.53)*5.6);
    c=half3(.58,.419,.29)*(.73+.5*grain)*(.71+.29*smoothstep(.02,.084,planks))*_CoastTint;
